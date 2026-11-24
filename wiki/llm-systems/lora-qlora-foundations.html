@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Generated from content/wiki/llm-systems/lora-qlora-foundations.md. Do not edit directly. source-sha256:cb9e049fb6f5560194de1995f6dd60db9d5a3b7c2d565f9990b03d1d87b24afd -->
+<!-- Generated from content/wiki/llm-systems/lora-qlora-foundations.md. Do not edit directly. source-sha256:aa149938f59fcbfa80aad8901667adbcb1510bf9fcfa0b7ea9f5e10b036501eb -->
 <html lang="ko">
 <head>
 <!-- static-shell:styles:start -->
@@ -25,7 +25,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="입력과 가중치, 손실·역전파·학습률에서 출발해 LoRA의 A·B와 Q·K·V 적용 위치, QLoRA의 양자화, NF4·Q4_K_M·GGUF와 학습 도구의 역할을 예제와 그림으로 연결한다.">
-  <meta name="source-sha256" content="cb9e049fb6f5560194de1995f6dd60db9d5a3b7c2d565f9990b03d1d87b24afd">
+  <meta name="source-sha256" content="aa149938f59fcbfa80aad8901667adbcb1510bf9fcfa0b7ea9f5e10b036501eb">
   <title>Transformer의 학습 원리에서 LoRA와 QLoRA까지</title>
   <link rel="stylesheet" href="../../assets/css/wiki-reference.css?v=20261101-project-covers-2">
   <link rel="stylesheet" href="../../assets/css/markdown-document.css?v=20261101-project-covers-2">
@@ -200,6 +200,9 @@
 </section>
 <section id="section-03" class="markdown-section">
 <h2>03. 정답과 예측을 비교한 숫자가 손실이다</h2>
+<ul>
+<li><a href="softmax-natural-log-loss.html">softmax는 점수를 어떻게 확률로 바꾸고, 손실 함수는 왜 자연로그를 쓸까?</a></li>
+</ul>
 <p>상담 모델이 예약 실패를 완료라고 답했다면, 사람은 원문과 답안을 비교해 잘못된 부분을 찾을 수 있다. 학습 프로그램에도 이에 대응하는 평가 기준이 필요하다. <strong>현재 예측이 정답과 얼마나 어긋나는지를 숫자로 만든 것이 손실</strong>이다.</p>
 <p>손실은 모델이 최종적으로 줄이려는 값이다. 다만 “답이 틀렸으니 손실 1점”처럼 반드시 사람이 점수를 붙이는 방식은 아니다. 언어 모델에서는 정답 토큰에 얼마의 확률을 줬는지를 이용해 계산할 수 있다.</p>
 <h3>정답을 더 가능성 높은 답으로 만들도록 학습한다</h3>
@@ -688,6 +691,9 @@ c100.7 8.3 195.3 44 280 108 55.3 42 101.7 93 139 153l9 14c2.7-4 5.7-8.7 9-14
 </section>
 <section id="section-09-a-b" class="markdown-section">
 <h2>09. 왜 행렬 하나 대신 A와 B 두 개를 쓰는가</h2>
+<ul>
+<li><a href="lora-rank-alpha.html">LoRA의 <code>r</code>과 <code>alpha</code>는 어디에 쓰일까?</a></li>
+</ul>
 <p>보정값을 만드는 데 행렬을 꼭 두 개 써야 하는 것은 아니다. 큰 행렬 하나를 붙여도 된다. LoRA가 A와 B로 나누는 이유는 <strong>행렬 두 개에 들어가는 숫자의 합을, 큰 행렬 하나의 숫자 수보다 적게 만들 수 있기 때문</strong>이다.</p>
 <p>입력 숫자 4개를 받아 보정값 4개를 만드는 경우를 보자. 보통의 가중치 행렬 하나로 계산하면 출력 하나마다 가중치 4개가 필요하다. 출력이 4개이므로 4 × 4 = 16개를 학습해야 한다.</p>
 <p>대신 <strong>입력 4개 → 중간값 1개 → 보정값 4개</strong>로 계산을 나눌 수 있다. A는 입력을 중간값 하나로 만드는 숫자 4개를, B는 그 중간값을 출력 4개로 만드는 숫자 4개를 갖는다. 합치면 8개다.</p>
@@ -885,6 +891,9 @@ M347 1759 V0 H263 V1759 v1200 v1759 h84z"/></svg></span></span></span><span clas
 </section>
 <section id="section-10-lora-q-k-v" class="markdown-section">
 <h2>10. LoRA는 Q·K·V를 만드는 계산에 붙일 수 있다</h2>
+<ul>
+<li><a href="lora-target-layers.html">LoRA를 특정 Transformer 레이어의 Q·V에만 붙이는 방법</a></li>
+</ul>
 <p>Transformer에서 Q를 만드는 계산을 떠올려 보자. 어떤 입력 벡터를 기존 가중치 W_Q로 계산하면 Q가 나온다. 이 <strong>Q를 만드는 계산 옆에</strong> LoRA를 붙일 수 있다.</p>
 <p>동작은 다음과 같다. 같은 입력을 두 경로에 보낸다. 한쪽은 W_Q로 기존 Q를 계산하고, 다른 쪽은 새 A·B로 보정값을 계산한다. <strong>두 결과를 더한 값이 최종 Q가 되고, 그 Q가 K와 비교되는 Attention 계산에 들어간다.</strong></p>
 <p><img src="../../assets/images/lora-qlora-foundations/q-projection-lora.svg" alt="Q 생성 전의 동일한 입력이 고정된 W_Q 계산과 학습 가능한 A_Q·B_Q 계산으로 갈라지고, 합산되어 Q가 되는 상세 구조" loading="lazy"></p>
@@ -938,6 +947,9 @@ M347 1759 V0 H263 V1759 v1200 v1759 h84z"/></svg></span></span></span><span clas
 </section>
 <section id="section-11-a-b" class="markdown-section">
 <h2>11. A와 B도 최종 손실의 기울기로 학습한다</h2>
+<ul>
+<li><a href="lora-backpropagation-loss-chain-rule.html">LoRA 가중치에 대한 손실의 기울기와 연쇄법칙</a></li>
+</ul>
 <p>LoRA를 붙였다고 별도의 정답이나 새로운 학습 원리가 생기지는 않는다. 입력을 모델 끝까지 계산하고, 최종 예측을 정답과 비교해 손실을 구한다. 역전파로 <strong>이번에는 기존 W 대신 A·B 각각의 손실 기울기</strong>를 구하고, 그 기울기에 따라 A·B를 업데이트한다.</p>
 <p>작은 예제로 실제로 무엇이 바뀌는지 보자. 입력은 2, 고정된 기존 가중치는 첫 계산에서 1, 둘째 계산에서 2다. 원래 최종 예측은 2 × 1 × 2 = 4이고, 정답은 6으로 정한다. 첫 계산에만 LoRA를 붙이고, 보정 경로의 a는 1, b는 0으로 시작한다. 두 값 모두 학습 대상이며 학습률은 0.01로 정한다.</p>
 <h3>보정값 0에서 시작해 필요한 보정을 학습한다</h3>
@@ -1725,7 +1737,13 @@ q4_k   → 거부
 <p>남은 실습은 <strong>기존 W 고정 여부, A·B의 실제 dtype과 기울기, 학습 전후 출력</strong>을 작은 실행에서 직접 확인하는 것이다. 실제 Q4_K_M 유지 학습을 선택하려면 모델·장치·버전별 지원 구현을 찾고 최소 학습 시험을 해야 한다. 원본에서 NF4로 준비하는 경로를 선택하더라도, 그 선택은 위의 역할 구분을 이해한 뒤 결정할 수 있다.</p>
 
 </section>
-        
+        <section class="markdown-related-documents" aria-labelledby="related-child-documents">
+    <h2 id="related-child-documents">이 문서에서 이어지는 내용</h2>
+    <ul><li><a href="softmax-natural-log-loss.html">softmax는 점수를 어떻게 확률로 바꾸고, 손실 함수는 왜 자연로그를 쓸까?</a></li>
+<li><a href="lora-rank-alpha.html">LoRA의 `r`과 `alpha`는 어디에 쓰일까?</a></li>
+<li><a href="lora-target-layers.html">LoRA를 특정 Transformer 레이어의 Q·V에만 붙이는 방법</a></li>
+<li><a href="lora-backpropagation-loss-chain-rule.html">LoRA 가중치에 대한 손실의 기울기와 연쇄법칙</a><ul><li><a href="../math/differentiation-and-partial-derivatives.html">미분과 편미분의 이해 — 순간변화율의 개념과 계산 원리</a></li></ul></li></ul>
+  </section>
       </article>
     </div>
   </main>
