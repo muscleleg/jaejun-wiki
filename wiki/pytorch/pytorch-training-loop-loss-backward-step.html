@@ -1,0 +1,943 @@
+<!doctype html>
+<!-- Generated from content/wiki/pytorch/pytorch-training-loop-loss-backward-step.md. Do not edit directly. source-sha256:faad4c94268f62ad646b8f685c32693acff81a15779de6938691169bf258a006 -->
+<html lang="ko">
+<head>
+<!-- static-shell:styles:start -->
+  <link rel="stylesheet" href="../../assets/css/site-theme.css?v=20261101-project-covers-2">
+  <link rel="stylesheet" href="../../assets/css/site-breadcrumb.css?v=20261101-project-covers-2">
+  <link rel="stylesheet" href="../../assets/css/site-title.css?v=20261101-project-covers-2">
+<!-- static-shell:styles:end -->
+  <!-- search-indexing:start -->
+  <meta name="robots" content="noindex">
+  <!-- search-indexing:end -->
+
+  <!-- google-tag:start -->
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-2ENL37HEDE"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-2ENL37HEDE');
+  </script>
+  <!-- google-tag:end -->
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="초기 가중치 선언부터 손실 계산, backward의 기울기 저장, SGD step의 실제 업데이트와 zero_grad를 포함한 반복 학습을 실행 가능한 코드·출력·시각화로 연결한다.">
+  <meta name="source-sha256" content="faad4c94268f62ad646b8f685c32693acff81a15779de6938691169bf258a006">
+  <title>PyTorch의 학습 과정 이해하기 — 손실 계산부터 역전파와 가중치 업데이트까지</title>
+  <link rel="stylesheet" href="../../assets/css/wiki-reference.css?v=20261101-project-covers-2">
+  <link rel="stylesheet" href="../../assets/css/markdown-document.css?v=20261101-project-covers-2">
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="../../assets/css/mermaid-diagram.css?v=20261117-mermaid-orthogonal-compact">
+  <script defer src="../../assets/vendor/mermaid/mermaid.tiny.js?v=12.3.0"></script>
+  <script defer src="../../assets/js/mermaid-diagrams.js?v=20261117-mermaid-orthogonal-compact"></script>
+  <!-- machine-readable-metadata:start -->
+  <link rel="canonical" href="https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/pytorch-training-loop-loss-backward-step.html">
+  <link rel="alternate" type="application/json" href="../../site_manifest.json" title="사이트 문서 색인">
+  <link rel="alternate" type="application/json" href="../../knowledge_manifest.json" title="기술 위키 문서 색인">
+  <link rel="alternate" type="application/json" href="../../concept_graph.json" title="지식 개념 그래프">
+  <link rel="alternate" type="text/plain" href="../../llms.txt" title="LLM용 사이트 안내">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="PyTorch의 학습 과정 이해하기 — 손실 계산부터 역전파와 가중치 업데이트까지">
+  <meta property="og:description" content="초기 가중치 선언부터 손실 계산, backward의 기울기 저장, SGD step의 실제 업데이트와 zero_grad를 포함한 반복 학습을 실행 가능한 코드·출력·시각화로 연결한다.">
+  <meta property="og:url" content="https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/pytorch-training-loop-loss-backward-step.html">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/pytorch-training-loop-loss-backward-step.html#page","url":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/pytorch-training-loop-loss-backward-step.html","name":"PyTorch의 학습 과정 이해하기 — 손실 계산부터 역전파와 가중치 업데이트까지","description":"초기 가중치 선언부터 손실 계산, backward의 기울기 저장, SGD step의 실제 업데이트와 zero_grad를 포함한 반복 학습을 실행 가능한 코드·출력·시각화로 연결한다.","inLanguage":"ko","isPartOf":{"@id":"https://muscleleg.github.io/jaejun-wiki/#website"},"mainEntityOfPage":{"@id":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/pytorch-training-loop-loss-backward-step.html"},"headline":"PyTorch의 학습 과정 이해하기 — 손실 계산부터 역전파와 가중치 업데이트까지","about":[{"@type":"Thing","@id":"https://muscleleg.github.io/jaejun-wiki/concept_graph.json#topics-loss","name":"Loss","identifier":"topics-loss"},{"@type":"Thing","@id":"https://muscleleg.github.io/jaejun-wiki/concept_graph.json#topics-autograd","name":"Gradient·Autograd","identifier":"topics-autograd"},{"@type":"Thing","@id":"https://muscleleg.github.io/jaejun-wiki/concept_graph.json#topics-optimizer","name":"Optimizer","identifier":"topics-optimizer"},{"@type":"Thing","@id":"https://muscleleg.github.io/jaejun-wiki/concept_graph.json#topics-training-loop","name":"학습 원리","identifier":"topics-training-loop"},{"@type":"Thing","@id":"https://muscleleg.github.io/jaejun-wiki/concept_graph.json#workflow-autograd","name":"Autograd·Optimizer","identifier":"workflow-autograd"}]},{"@type":"WebSite","@id":"https://muscleleg.github.io/jaejun-wiki/#website","url":"https://muscleleg.github.io/jaejun-wiki/","name":"공부의 흐름을 기록하는 기술 위키","inLanguage":"ko"},{"@type":"BreadcrumbList","@id":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/pytorch-training-loop-loss-backward-step.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://muscleleg.github.io/jaejun-wiki/"},{"@type":"ListItem","position":2,"name":"기술 위키","item":"https://muscleleg.github.io/jaejun-wiki/wiki.html"},{"@type":"ListItem","position":3,"name":"PyTorch","item":"https://muscleleg.github.io/jaejun-wiki/wiki.html#wiki-category-pytorch"},{"@type":"ListItem","position":4,"name":"데이터에서 y = 3x + 2 를 찾아내기","item":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/pytorch_linear_regression_learning.html"},{"@type":"ListItem","position":5,"name":"PyTorch의 학습 과정 이해하기 — 손실 계산부터 역전파와 가중치 업데이트까지"}]}]}
+  </script>
+  <!-- machine-readable-metadata:end -->
+  <link rel="stylesheet" href="../../assets/css/navigation.css?v=20260903-static-shell-1">
+</head>
+<body class="wiki-reference markdown-document site-breadcrumb-shell">
+<!-- static-shell:breadcrumb:start -->
+<nav class="site-breadcrumb" aria-label="문서 경로"><a href="../../index.html">⌂ 홈</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki.html">기술 위키</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki.html#wiki-category-pytorch">PyTorch</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki/pytorch/pytorch_linear_regression_learning.html">데이터에서 y = 3x + 2 를 찾아내기</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><span aria-current="page">PyTorch의 학습 과정 이해하기 — 손실 계산부터 역전파와 가중치 업데이트까지</span></nav>
+<!-- static-shell:breadcrumb:end -->
+
+  <main class="wrap">
+    <header id="overview" class="hero site-page-header">
+      <h1>PyTorch의 학습 과정 이해하기 — 손실 계산부터 역전파와 가중치 업데이트까지</h1>
+      <p class="lead">초기 가중치 선언부터 손실 계산, backward의 기울기 저장, SGD step의 실제 업데이트와 zero_grad를 포함한 반복 학습을 실행 가능한 코드·출력·시각화로 연결한다.</p>
+    </header>
+    <div class="markdown-document-meta">
+      
+      <div class="markdown-actions"><a href="../../wiki.html">← 기술 위키</a></div>
+    </div>
+    <div class="markdown-layout">
+      <nav class="markdown-toc" aria-label="문서 목차">
+        <p>문서 목차</p>
+        <a href="#section-1">1. 입력·정답·초기 가중치 선언하기</a>
+        <a href="#section-2">2. 학습할 가중치와 업데이트 방식 설정하기</a>
+        <a href="#section-3">3. 현재 가중치로 예측하고 손실 계산하기</a>
+        <a href="#section-4-backward">4. <code>backward()</code>로 가중치에 대한 손실의 기울기 계산하기</a>
+        <a href="#section-5-step">5. <code>step()</code>으로 가중치 업데이트하기</a>
+        <a href="#section-6">6. 처음부터 실행하는 전체 코드</a>
+        <a href="#section-7-zero-grad">7. 반복 학습과 <code>zero_grad()</code>의 역할</a>
+        <a href="#section-8-lora">8. 실제 신경망과 LoRA에 적용하기</a>
+      </nav>
+      <article class="markdown-content">
+        <div class="markdown-lead"><p>모델을 학습한다는 것은 <strong>입력을 받아 예측하고, 정답과 비교한 뒤, 다음 예측이 정답에 가까워지도록 가중치를 바꾸는 과정</strong>이다.</p>
+<p>PyTorch에서는 이 과정이 다음 세 단계로 나뉜다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>손실 계산</td>
+<td>현재 가중치로 만든 예측이 정답과 얼마나 다른지 계산한다.</td>
+</tr>
+<tr>
+<td><code>loss.backward()</code></td>
+<td>각 가중치가 최종 손실에 미치는 기울기를 계산한다.</td>
+</tr>
+<tr>
+<td><code>optimizer.step()</code></td>
+<td>계산된 기울기를 사용해 가중치를 업데이트한다.</td>
+</tr>
+</tbody></table>
+</div>
+<p>이 중 <strong>가중치가 실제로 바뀌는 시점은 <code>optimizer.step()</code></strong>이다.</p>
+<p>다음 예제에서는 가중치 <code>w</code>를 <strong>1로 선언하는 시점부터</strong> 시작한다. 1~5절의 코드 조각은 순서대로 이어지며, 같은 <code>x</code>, <code>target</code>, <code>w</code>를 사용한다. 6절에는 처음부터 한 번에 실행할 수 있는 전체 코드가 있다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart TD
+    A[&quot;초기값 선언&lt;br/&gt;입력 x = 2, 정답 target = 6&lt;br/&gt;가중치 w = 1&quot;]
+    B[&quot;현재 가중치로 예측&lt;br/&gt;prediction = x × w&quot;]
+    C[&quot;정답과 비교해 손실 계산&quot;]
+    D[&quot;loss.backward()&lt;br/&gt;가중치에 대한 손실의 기울기 계산&quot;]
+    E[&quot;optimizer.step()&lt;br/&gt;기울기로 가중치 업데이트&quot;]
+    F[&quot;바뀐 가중치로 다음 예측&quot;]
+
+    A --&gt; B --&gt; C --&gt; D --&gt; E --&gt; F
+    F --&gt; C
+</code></pre>
+  </details>
+</figure>
+</div>
+        <section id="section-1" class="markdown-section">
+<h2>1. 입력·정답·초기 가중치 선언하기</h2>
+<p>복잡한 신경망 대신, 숫자 하나를 곱하는 모델로 시작하자.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>예측값</mtext><mo>=</mo><mtext>입력값</mtext><mo>×</mo><mtext>가중치</mtext></mrow><annotation encoding="application/x-tex">\text{예측값}=\text{입력값}\times\text{가중치}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">예측값</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord hangul_fallback">입력값</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">가중치</span></span></span></span></span></span></div>
+<p>입력값을 <code>x</code>, 가중치를 <code>w</code>라고 부르면 다음과 같다.</p>
+<pre><code class="language-python">prediction = x * w
+</code></pre>
+<p>이 계산을 실행하려면 먼저 <code>x</code>와 <code>w</code>가 무엇인지 선언해야 한다. 예측과 비교할 정답도 함께 준비한다.</p>
+<pre><code class="language-python">import torch
+
+x = torch.tensor(2.0)
+target = torch.tensor(6.0)
+w = torch.nn.Parameter(torch.tensor(1.0))
+</code></pre>
+<p>각 줄이 만드는 값은 다음과 같다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th align="right">만드는 값</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>x = torch.tensor(2.0)</code></td>
+<td align="right">2</td>
+<td>모델에 넣을 입력</td>
+</tr>
+<tr>
+<td><code>target = torch.tensor(6.0)</code></td>
+<td align="right">6</td>
+<td>모델이 내놓기를 원하는 정답</td>
+</tr>
+<tr>
+<td><code>w = torch.nn.Parameter(torch.tensor(1.0))</code></td>
+<td align="right">1</td>
+<td>학습으로 바꿀 가중치</td>
+</tr>
+</tbody></table>
+</div>
+<p><strong><code>w</code>의 초기값이 1인 이유는 마지막 줄에서 <code>torch.tensor(1.0)</code>을 넣었기 때문이다.</strong> <code>w</code>라는 변수 이름 자체에 1이라는 의미가 있는 것은 아니다.</p>
+<p>마지막 줄을 안쪽부터 읽으면 다음과 같다.</p>
+<ol>
+<li><code>torch.tensor(1.0)</code>이 숫자 1을 담은 텐서를 만든다.</li>
+<li><code>torch.nn.Parameter(...)</code>가 그것을 학습용 가중치로 만든다.</li>
+<li><code>w = ...</code>가 그 가중치를 <code>w</code>라는 변수로 가리키게 한다.</li>
+</ol>
+<p>현재 값은 다음 코드로 확인할 수 있다.</p>
+<pre><code class="language-python">print(&quot;입력:&quot;, x.item())
+print(&quot;정답:&quot;, target.item())
+print(&quot;초기 가중치:&quot;, w.item())
+</code></pre>
+<pre><code class="language-text">입력: 2.0
+정답: 6.0
+초기 가중치: 1.0
+</code></pre>
+<p><code>.item()</code>은 숫자 하나가 들어 있는 텐서에서 Python 숫자를 꺼내는 기능이다. 여기서는 출력해서 확인하는 용도로 사용한다.</p>
+<p>이제 입력과 정답을 고정하고, 가중치만 바꾼다고 생각해 보자.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th align="right">가중치 <code>w</code></th>
+<th align="right">예측값 <code>x × w</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">1</td>
+<td align="right">2 × 1 = 2</td>
+</tr>
+<tr>
+<td align="right">2</td>
+<td align="right">2 × 2 = 4</td>
+</tr>
+<tr>
+<td align="right">3</td>
+<td align="right">2 × 3 = 6</td>
+</tr>
+</tbody></table>
+</div>
+<p>이 작은 모델에서는 사람이 <code>w=3</code>이면 정답이 나온다는 것을 알 수 있다. 학습에서는 정답 가중치를 직접 지정하는 대신, <strong>손실과 기울기를 계산해서 현재 가중치 1을 조금씩 수정</strong>한다.</p>
+
+</section>
+<section id="section-2" class="markdown-section">
+<h2>2. 학습할 가중치와 업데이트 방식 설정하기</h2>
+<p>가중치를 업데이트하려면, 그 가중치가 손실에 미치는 영향을 계산할 수 있어야 한다.</p>
+<p>PyTorch의 <code>requires_grad</code>는 <strong>해당 텐서에 대한 기울기를 계산하도록 설정했는지</strong> 나타낸다. 모델 가중치에서는 <code>requires_grad=True</code>를 “학습 가능한 상태로 설정했다”라고 이해할 수 있다.</p>
+<p>앞에서 만든 <code>w</code>를 확인하자.</p>
+<pre><code class="language-python">print(&quot;기울기 계산 대상인가:&quot;, w.requires_grad)
+print(&quot;현재 저장된 기울기:&quot;, w.grad)
+</code></pre>
+<pre><code class="language-text">기울기 계산 대상인가: True
+현재 저장된 기울기: None
+</code></pre>
+<p><code>torch.nn.Parameter(...)</code>는 기본적으로 <code>requires_grad=True</code>인 가중치를 만든다. 하지만 아직 역전파를 실행하지 않았으므로 계산된 기울기는 없다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>속성</th>
+<th>의미</th>
+<th>현재 값</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>w.requires_grad</code></td>
+<td>이 가중치의 기울기를 계산하도록 설정했는가?</td>
+<td><code>True</code></td>
+</tr>
+<tr>
+<td><code>w.grad</code></td>
+<td>역전파로 계산한 기울기가 저장되는 곳</td>
+<td><code>None</code></td>
+</tr>
+</tbody></table>
+</div>
+<p><strong>학습 가능하도록 설정한 상태와, 실제 기울기를 계산한 상태는 다르다.</strong></p>
+<p>다음으로, 계산된 기울기를 받아 가중치를 바꿀 <strong>옵티마이저</strong>를 준비한다. 여기서는 기본 SGD를 사용한다.</p>
+<pre><code class="language-python">optimizer = torch.optim.SGD([w], lr=0.01)
+</code></pre>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>[w]</code></td>
+<td>업데이트할 가중치 목록. 앞에서 초기값을 1로 선언한 그 <code>w</code>를 전달한다.</td>
+</tr>
+<tr>
+<td><code>lr=0.01</code></td>
+<td>학습률. 기울기를 가중치 변경에 얼마나 반영할지 정한다.</td>
+</tr>
+</tbody></table>
+</div>
+<p>여기서 옵티마이저가 새로운 가중치를 만드는 것은 아니다. <strong>이미 존재하는 <code>w</code>를 나중에 업데이트하도록 등록한 것</strong>이다.</p>
+<p>현재까지는 가중치가 여전히 1이고, 기울기는 <code>None</code>이다.</p>
+
+</section>
+<section id="section-3" class="markdown-section">
+<h2>3. 현재 가중치로 예측하고 손실 계산하기</h2>
+<p>예측값과 정답의 차이를 숫자로 나타내는 함수가 <strong>손실 함수</strong>다.</p>
+<p>이 예제에서는 두 값의 차이를 제곱한다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>손실</mtext><mo>=</mo><mo stretchy="false">(</mo><mtext>예측값</mtext><mo>−</mo><mtext>정답</mtext><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\text{손실}=(\text{예측값}-\text{정답})^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">손실</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord text"><span class="mord hangul_fallback">예측값</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1141em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord hangul_fallback">정답</span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p>차이를 제곱하면 예측이 정답보다 크든 작든 손실이 양수가 되고, 두 값이 같으면 손실이 0이 된다.</p>
+<p>앞에서 선언한 입력 2, 정답 6, 가중치 1로 계산을 실행한다.</p>
+<pre><code class="language-python">optimizer.zero_grad(set_to_none=True)
+
+prediction = x * w
+loss = (prediction - target) ** 2
+
+print(&quot;예측값:&quot;, prediction.item())
+print(&quot;손실:&quot;, loss.item())
+</code></pre>
+<pre><code class="language-text">예측값: 2.0
+손실: 16.0
+</code></pre>
+<p>첫 줄의 <code>zero_grad()</code>는 이전에 저장된 기울기를 비우는 명령이다. 첫 실행에서는 이미 <code>None</code>이지만, 같은 학습을 반복할 때도 이전 기울기가 섞이지 않도록 넣는다. <strong>가중치 <code>w</code>의 값을 초기화하는 명령은 아니다.</strong></p>
+<p>나머지 계산을 실제 숫자로 풀면 다음과 같다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable rowspacing="0.25em" columnalign="right left" columnspacing="0em"><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mtext>예측값</mtext></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mi>x</mi><mi>w</mi></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mn>2</mn><mo>×</mo><mn>1</mn></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mn>2</mn></mrow></mstyle></mtd></mtr></mtable><annotation encoding="application/x-tex">\begin{aligned}
+\text{예측값}
+&amp;=xw\\
+&amp;=2\times1\\
+&amp;=2
+\end{aligned}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:4.2em;vertical-align:-1.85em;"></span><span class="mord"><span class="mtable"><span class="col-align-r"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:2.35em;"><span style="top:-4.51em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord hangul_fallback">예측값</span></span></span></span><span style="top:-3.01em;"><span class="pstrut" style="height:3em;"></span><span class="mord"></span></span><span style="top:-1.51em;"><span class="pstrut" style="height:3em;"></span><span class="mord"></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.85em;"><span></span></span></span></span></span><span class="col-align-l"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:2.35em;"><span style="top:-4.51em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord mathnormal">x</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span><span style="top:-3.01em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">1</span></span></span><span style="top:-1.51em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.85em;"><span></span></span></span></span></span></span></span></span></span></span></span></div>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable rowspacing="0.25em" columnalign="right left" columnspacing="0em"><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mtext>손실</mtext></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mo stretchy="false">(</mo><mtext>예측값</mtext><mo>−</mo><mtext>정답</mtext><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mo stretchy="false">(</mo><mn>2</mn><mo>−</mo><mn>6</mn><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mo stretchy="false">(</mo><mo>−</mo><mn>4</mn><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mn>16</mn></mrow></mstyle></mtd></mtr></mtable><annotation encoding="application/x-tex">\begin{aligned}
+\text{손실}
+&amp;=(\text{예측값}-\text{정답})^2\\
+&amp;=(2-6)^2\\
+&amp;=(-4)^2\\
+&amp;=16
+\end{aligned}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:5.7723em;vertical-align:-2.6362em;"></span><span class="mord"><span class="mtable"><span class="col-align-r"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:3.1362em;"><span style="top:-5.2721em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord hangul_fallback">손실</span></span></span></span><span style="top:-3.7479em;"><span class="pstrut" style="height:3em;"></span><span class="mord"></span></span><span style="top:-2.2238em;"><span class="pstrut" style="height:3em;"></span><span class="mord"></span></span><span style="top:-0.7238em;"><span class="pstrut" style="height:3em;"></span><span class="mord"></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:2.6362em;"><span></span></span></span></span></span><span class="col-align-l"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:3.1362em;"><span style="top:-5.2721em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mopen">(</span><span class="mord text"><span class="mord hangul_fallback">예측값</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord text"><span class="mord hangul_fallback">정답</span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span><span style="top:-3.7479em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mopen">(</span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">6</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span><span style="top:-2.2238em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mopen">(</span><span class="mord">−</span><span class="mord">4</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span><span style="top:-0.7238em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord">16</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:2.6362em;"><span></span></span></span></span></span></span></span></span></span></span></span></div>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    X[&quot;x&lt;br/&gt;2&quot;] --&gt; MUL[&quot;곱하기&quot;]
+    W[&quot;w&lt;br/&gt;1&quot;] --&gt; MUL
+    MUL --&gt; P[&quot;prediction&lt;br/&gt;2&quot;]
+    P --&gt; SUB[&quot;정답 6을 빼기&quot;]
+    SUB --&gt; DIFF[&quot;차이&lt;br/&gt;−4&quot;]
+    DIFF --&gt; SQ[&quot;제곱&quot;]
+    SQ --&gt; LOSS[&quot;loss&lt;br/&gt;16&quot;]
+</code></pre>
+  </details>
+</figure>
+<p><code>loss</code>는 <strong>숫자 하나를 담은 텐서</strong>다. 가중치 <code>w</code>를 사용한 연산으로 만들어졌기 때문에, PyTorch는 손실에서 가중치까지 이어지는 계산 관계를 추적할 수 있다.</p>
+<p><strong>손실값 자체와 기울기는 서로 다르다.</strong></p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>값</th>
+<th>알려 주는 내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>손실값 16</td>
+<td>현재 예측이 정답과 얼마나 다른가</td>
+</tr>
+<tr>
+<td>이후에 계산할 기울기</td>
+<td>특정 가중치가 조금 달라지면 손실이 얼마나 달라지는가</td>
+</tr>
+</tbody></table>
+</div>
+<p>손실 함수는 작업에 따라 달라진다. 이 예제는 숫자 예측을 설명하기 위해 제곱 오차를 사용한다. 언어 모델의 다음 토큰 학습에서는 일반적으로 <strong>정답 토큰에 준 확률 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span>로 계산하는 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mi>ln</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">-\ln(p)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">−</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">ln</span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mclose">)</span></span></span></span></strong>를 사용한다.</p>
+<p>언어 모델에서는 정답 토큰이 여러 개이므로 토큰마다 손실이 나온다. 이 손실들을 평균내도록 설정했다면, <strong>그 평균값이 최종 <code>loss</code>가 되고 <code>backward()</code>의 출발점이 된다.</strong></p>
+<p>즉, 토큰마다 손실을 계산하는 단계와, 그 손실들을 모아 업데이트 기준을 만드는 단계가 있다. 이 관계는 8절에서 LoRA 학습과 함께 구체적으로 연결한다.</p>
+
+</section>
+<section id="section-4-backward" class="markdown-section">
+<h2>4. <code>backward()</code>로 가중치에 대한 손실의 기울기 계산하기</h2>
+<p>손실이 16이라는 사실만으로는 가중치를 얼마나 바꿔야 하는지 알 수 없다.</p>
+<p>업데이트에 필요한 것은 다음 관계다.</p>
+<blockquote>
+<p><strong>가중치 <code>w</code>를 아주 조금 바꾸면, 최종 손실이 얼마나 바뀌는가?</strong></p>
+</blockquote>
+<p>이 관계의 순간변화율을 <strong>가중치 <code>w</code>에 대한 손실의 기울기</strong>라고 한다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mfrac><mtext>손실의 변화량</mtext><mtext>가중치의 변화량</mtext></mfrac><mspace width="1em"/><mtext>의 순간변화율</mtext></mrow><annotation encoding="application/x-tex">\frac{\text{손실의 변화량}}{\text{가중치의 변화량}}
+\quad\text{의 순간변화율}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.0463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord hangul_fallback">가중치의</span><span class="mord"> </span><span class="mord hangul_fallback">변화량</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord hangul_fallback">손실의</span><span class="mord"> </span><span class="mord hangul_fallback">변화량</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:1em;"></span><span class="mord text"><span class="mord hangul_fallback">의</span><span class="mord"> </span><span class="mord hangul_fallback">순간변화율</span></span></span></span></span></span></div>
+<p>입력 2와 정답 6을 고정하면 손실은 가중치 <code>w</code>의 식으로 나타낼 수 있다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>L</mi><mo stretchy="false">(</mo><mi>w</mi><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">(</mo><mn>2</mn><mi>w</mi><mo>−</mo><mn>6</mn><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">L(w)=(2w-6)^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">L</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1141em;vertical-align:-0.25em;"></span><span class="mord">6</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p>현재 가중치는 1이다. 기울기의 의미를 살펴보기 위해 이 값만 조금 바꿨을 때를 비교해 보자.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th align="right">가중치</th>
+<th align="right">손실</th>
+<th align="right">처음 손실 16과의 차이</th>
+<th align="right">손실 변화량 ÷ 가중치 변화량</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">1</td>
+<td align="right">16</td>
+<td align="right">—</td>
+<td align="right">—</td>
+</tr>
+<tr>
+<td align="right">1.01</td>
+<td align="right">15.8404</td>
+<td align="right">−0.1596</td>
+<td align="right">−0.1596 ÷ 0.01 = <strong>−15.96</strong></td>
+</tr>
+<tr>
+<td align="right">1.001</td>
+<td align="right">15.984004</td>
+<td align="right">−0.015996</td>
+<td align="right">−0.015996 ÷ 0.001 = <strong>−15.996</strong></td>
+</tr>
+</tbody></table>
+</div>
+<p>가중치 변화량을 0에 한없이 가깝게 하면 이 비율은 <strong>−16</strong>에 가까워진다. 따라서 현재 지점의 기울기는 −16이다.</p>
+<p>이 숫자는 <strong>가중치를 조금 올리면 손실이 줄어드는 방향</strong>임을 알려 준다. 변화가 충분히 작을 때 다음 관계로 읽을 수 있다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>손실 변화량</mtext><mo>≈</mo><mo>−</mo><mn>16</mn><mo>×</mo><mtext>가중치 변화량</mtext></mrow><annotation encoding="application/x-tex">\text{손실 변화량}
+\approx
+-16\times\text{가중치 변화량}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">손실</span><span class="mord"> </span><span class="mord hangul_fallback">변화량</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">16</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">가중치</span><span class="mord"> </span><span class="mord hangul_fallback">변화량</span></span></span></span></span></span></div>
+<p>위 표는 기울기의 의미를 이해하기 위한 비교이며, 실제 예제 코드에서 <code>w</code>를 1.01이나 1.001로 변경한 것은 아니다.</p>
+<p>PyTorch에서는 앞에서 계산한 <code>loss</code>에 다음 명령을 실행한다.</p>
+<pre><code class="language-python">loss.backward()
+
+print(&quot;역전파 후 기울기:&quot;, w.grad.item())
+print(&quot;역전파 후 가중치:&quot;, w.item())
+</code></pre>
+<pre><code class="language-text">역전파 후 기울기: -16.0
+역전파 후 가중치: 1.0
+</code></pre>
+<p><code>backward()</code>는 가중치를 조금씩 바꾸어 실험하는 대신, <strong>연산별 미분 규칙과 연쇄법칙을 사용하는 자동 미분</strong>으로 기울기를 계산한다. 계산된 결과가 <code>w.grad</code>에 저장된다. <a href="https://docs.pytorch.org/docs/stable/notes/autograd.html" rel="noopener noreferrer">PyTorch 자동 미분 설명</a></p>
+<p>이 시점의 상태를 구분하면 다음과 같다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th align="right">값</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>가중치 <code>w</code></td>
+<td align="right"><strong>여전히 1</strong></td>
+</tr>
+<tr>
+<td>손실 <code>loss</code></td>
+<td align="right">16</td>
+</tr>
+<tr>
+<td>계산된 기울기 <code>w.grad</code></td>
+<td align="right">−16</td>
+</tr>
+</tbody></table>
+</div>
+<p><strong>역전파는 가중치를 바꿀 근거를 계산하는 단계다. 실제 업데이트는 아직 일어나지 않았다.</strong></p>
+<p>또한 손실값은 <code>backward()</code> 전에 이미 계산되어 있다. <strong><code>backward()</code>가 손실값을 구하는 것이 아니라, 계산된 손실에 대한 가중치별 기울기를 구하는 것</strong>이다.</p>
+
+</section>
+<section id="section-5-step" class="markdown-section">
+<h2>5. <code>step()</code>으로 가중치 업데이트하기</h2>
+<p>앞에서 다음 설정으로 옵티마이저를 준비했다.</p>
+<pre><code class="language-python">optimizer = torch.optim.SGD([w], lr=0.01)
+</code></pre>
+<p>그리고 <code>loss.backward()</code>를 실행해서 <code>w.grad</code>에 −16이 저장됐다.</p>
+<p>이제 옵티마이저가 그 기울기로 가중치를 바꿀 수 있다. 먼저 업데이트 전 값을 남기고, 업데이트를 한 번 실행한다.</p>
+<pre><code class="language-python">w_before = w.detach().clone()
+
+optimizer.step()
+
+print(&quot;업데이트 전 가중치:&quot;, w_before.item())
+print(f&quot;업데이트 후 가중치: {w.item():.4f}&quot;)
+print(&quot;가중치가 바뀌었는가:&quot;, not torch.equal(w_before, w))
+</code></pre>
+<pre><code class="language-text">업데이트 전 가중치: 1.0
+업데이트 후 가중치: 1.1600
+가중치가 바뀌었는가: True
+</code></pre>
+<p>각 줄의 역할은 다음과 같다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>코드</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>w.detach().clone()</code></td>
+<td>업데이트 전 숫자를 별도의 텐서에 복사해 둔다.</td>
+</tr>
+<tr>
+<td><code>optimizer.step()</code></td>
+<td>현재 저장된 기울기로 실제 가중치를 업데이트한다.</td>
+</tr>
+<tr>
+<td><code>torch.equal(w_before, w)</code></td>
+<td>이전 값과 현재 값이 같은지 확인한다.</td>
+</tr>
+<tr>
+<td><code>not torch.equal(...)</code></td>
+<td>값이 달라졌으면 <code>True</code>가 된다.</td>
+</tr>
+</tbody></table>
+</div>
+<p><code>detach()</code>는 비교용 값을 미분 계산 경로에서 분리하고, <code>clone()</code>은 숫자를 복사한다. 따라서 실제 가중치 <code>w</code>가 바뀌어도 <code>w_before</code>에는 이전 값 1이 남아 있다.</p>
+<p>지금 설정의 SGD는 다음 계산을 적용한다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>새 가중치</mtext><mo>=</mo><mtext>기존 가중치</mtext><mo>−</mo><mtext>학습률</mtext><mo>×</mo><mtext>기울기</mtext></mrow><annotation encoding="application/x-tex">\text{새 가중치}
+=
+\text{기존 가중치}
+-
+\text{학습률}\times\text{기울기}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">새</span><span class="mord"> </span><span class="mord hangul_fallback">가중치</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord hangul_fallback">기존</span><span class="mord"> </span><span class="mord hangul_fallback">가중치</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord hangul_fallback">학습률</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">기울기</span></span></span></span></span></span></div>
+<p>실제 값을 대입하면 다음과 같다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable rowspacing="0.25em" columnalign="right left" columnspacing="0em"><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mtext>새 가중치</mtext></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mn>1</mn><mo>−</mo><mn>0.01</mn><mo>×</mo><mo stretchy="false">(</mo><mo>−</mo><mn>16</mn><mo stretchy="false">)</mo></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mn>1</mn><mo>−</mo><mo stretchy="false">(</mo><mo>−</mo><mn>0.16</mn><mo stretchy="false">)</mo></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mn>1.16</mn></mrow></mstyle></mtd></mtr></mtable><annotation encoding="application/x-tex">\begin{aligned}
+\text{새 가중치}
+&amp;=1-0.01\times(-16)\\
+&amp;=1-(-0.16)\\
+&amp;=1.16
+\end{aligned}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:4.2em;vertical-align:-1.85em;"></span><span class="mord"><span class="mtable"><span class="col-align-r"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:2.35em;"><span style="top:-4.51em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord hangul_fallback">새</span><span class="mord"> </span><span class="mord hangul_fallback">가중치</span></span></span></span><span style="top:-3.01em;"><span class="pstrut" style="height:3em;"></span><span class="mord"></span></span><span style="top:-1.51em;"><span class="pstrut" style="height:3em;"></span><span class="mord"></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.85em;"><span></span></span></span></span></span><span class="col-align-l"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:2.35em;"><span style="top:-4.51em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">0.01</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mopen">(</span><span class="mord">−</span><span class="mord">16</span><span class="mclose">)</span></span></span><span style="top:-3.01em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mopen">(</span><span class="mord">−</span><span class="mord">0.16</span><span class="mclose">)</span></span></span><span style="top:-1.51em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord">1.16</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.85em;"><span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p><strong>기울기가 음수였으므로, 그것을 빼는 계산을 통해 가중치가 증가했다.</strong></p>
+<p>업데이트된 가중치로 예측과 손실을 다시 계산해 보자.</p>
+<pre><code class="language-python">with torch.no_grad():
+    new_prediction = x * w
+    new_loss = (new_prediction - target) ** 2
+
+print(f&quot;업데이트 후 예측: {new_prediction.item():.4f}&quot;)
+print(f&quot;다시 계산한 손실: {new_loss.item():.4f}&quot;)
+</code></pre>
+<pre><code class="language-text">업데이트 후 예측: 2.3200
+다시 계산한 손실: 13.5424
+</code></pre>
+<p>계산을 풀면 다음과 같다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>새 예측값</mtext><mo>=</mo><mn>2</mn><mo>×</mo><mn>1.16</mn><mo>=</mo><mn>2.32</mn></mrow><annotation encoding="application/x-tex">\text{새 예측값}=2\times1.16=2.32</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">새</span><span class="mord"> </span><span class="mord hangul_fallback">예측값</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.16</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2.32</span></span></span></span></span></div>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>새 손실</mtext><mo>=</mo><mo stretchy="false">(</mo><mn>2.32</mn><mo>−</mo><mn>6</mn><msup><mo stretchy="false">)</mo><mn>2</mn></msup><mo>=</mo><mn>13.5424</mn></mrow><annotation encoding="application/x-tex">\text{새 손실}=(2.32-6)^2=13.5424</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">새</span><span class="mord"> </span><span class="mord hangul_fallback">손실</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">2.32</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1141em;vertical-align:-0.25em;"></span><span class="mord">6</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">13.5424</span></span></span></span></span></div>
+<p><code>torch.no_grad()</code> 안에서는 업데이트 효과를 확인하기 위한 계산만 한다. 이 계산으로 다시 역전파할 목적이 없으므로 미분 기록을 만들지 않는다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th align="right">업데이트 전</th>
+<th align="right">업데이트 후</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>가중치</td>
+<td align="right">1</td>
+<td align="right">1.16</td>
+</tr>
+<tr>
+<td>예측값</td>
+<td align="right">2</td>
+<td align="right">2.32</td>
+</tr>
+<tr>
+<td>손실</td>
+<td align="right">16</td>
+<td align="right">13.5424</td>
+</tr>
+</tbody></table>
+</div>
+<p>이 예제에서는 한 번의 업데이트로 예측이 정답 6에 가까워졌고 손실도 줄었다. 실제 모델에서는 학습률과 데이터, 모델 상태에 따라 결과가 달라지므로 업데이트 후의 손실과 평가 결과를 확인해야 한다.</p>
+
+</section>
+<section id="section-6" class="markdown-section">
+<h2>6. 처음부터 실행하는 전체 코드</h2>
+<p>다음 코드는 <strong>입력 2, 정답 6, 초기 가중치 1을 새로 선언하는 부분부터</strong> 시작한다. 앞 절의 코드 실행 상태에 의존하지 않고, PyTorch가 설치된 Python 환경에서 CPU로 실행할 수 있다.</p>
+<pre><code class="language-python">import torch
+
+# 1. 입력·정답·초기 가중치를 선언한다.
+x = torch.tensor(2.0)
+target = torch.tensor(6.0)
+w = torch.nn.Parameter(torch.tensor(1.0))
+
+# 2. 방금 만든 가중치 w를 SGD에 등록한다.
+optimizer = torch.optim.SGD([w], lr=0.01)
+
+# 3. 이전에 저장된 기울기를 비운다.
+optimizer.zero_grad(set_to_none=True)
+
+# 4. 현재 가중치로 예측하고 손실을 계산한다.
+prediction = x * w
+loss = (prediction - target) ** 2
+
+print(f&quot;업데이트 전 가중치: {w.item():.4f}&quot;)
+print(f&quot;업데이트 전 예측: {prediction.item():.4f}&quot;)
+print(f&quot;업데이트 전 손실: {loss.item():.4f}&quot;)
+print(&quot;역전파 전 기울기:&quot;, w.grad)
+
+# 5. 가중치에 대한 손실의 기울기를 계산한다.
+loss.backward()
+
+print(f&quot;역전파 후 기울기: {w.grad.item():.4f}&quot;)
+
+# 6. 업데이트 전 값을 비교용으로 복사해 둔다.
+w_before = w.detach().clone()
+
+# 7. 계산된 기울기로 가중치를 업데이트한다.
+optimizer.step()
+
+print(f&quot;업데이트 후 가중치: {w.item():.4f}&quot;)
+print(&quot;가중치가 바뀌었는가:&quot;, not torch.equal(w_before, w))
+print(f&quot;기존 loss에 남은 값: {loss.item():.4f}&quot;)
+
+# 8. 바뀐 가중치로 예측과 손실을 다시 계산한다.
+with torch.no_grad():
+    new_prediction = x * w
+    new_loss = (new_prediction - target) ** 2
+
+print(f&quot;업데이트 후 예측: {new_prediction.item():.4f}&quot;)
+print(f&quot;다시 계산한 손실: {new_loss.item():.4f}&quot;)
+</code></pre>
+<p>위 코드를 별도의 CPU 프로세스에서 실행해 확인한 출력이다.</p>
+<pre><code class="language-text">업데이트 전 가중치: 1.0000
+업데이트 전 예측: 2.0000
+업데이트 전 손실: 16.0000
+역전파 전 기울기: None
+역전파 후 기울기: -16.0000
+업데이트 후 가중치: 1.1600
+가중치가 바뀌었는가: True
+기존 loss에 남은 값: 16.0000
+업데이트 후 예측: 2.3200
+다시 계산한 손실: 13.5424
+</code></pre>
+<h3>가중치를 바꿔도 기존 <code>loss</code>가 그대로인 이유</h3>
+<p>출력에서 가중치는 1.16으로 바뀌었지만, 기존 <code>loss</code>는 여전히 16이다.</p>
+<p><code>loss</code>는 가중치가 바뀔 때마다 자동으로 다시 계산되는 수식이 아니라, <strong>그 계산을 실행했을 당시의 결과 텐서</strong>이기 때문이다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart TD
+    A[&quot;초기 선언&lt;br/&gt;w = 1&quot;] --&gt; B[&quot;prediction = x × w&lt;br/&gt;2 × 1 = 2&quot;]
+    B --&gt; C[&quot;loss = (prediction − target)²&lt;br/&gt;(2 − 6)² = 16&quot;]
+
+    C --&gt; D[&quot;loss.backward()&lt;br/&gt;w.grad = −16&quot;]
+    D --&gt; E[&quot;optimizer.step()&lt;br/&gt;w를 1.16으로 업데이트&quot;]
+
+    E --&gt; F[&quot;예측 코드를 다시 실행&lt;br/&gt;new_prediction = 2 × 1.16 = 2.32&quot;]
+    F --&gt; G[&quot;손실 코드를 다시 실행&lt;br/&gt;new_loss = (2.32 − 6)² = 13.5424&quot;]
+
+    C -.-&gt; H[&quot;기존 loss 텐서에는&lt;br/&gt;16이 그대로 남음&quot;]
+</code></pre>
+  </details>
+</figure>
+<p>따라서 업데이트 효과를 확인하려면 <strong>바뀐 가중치로 예측과 손실을 다시 계산해야 한다.</strong></p>
+
+</section>
+<section id="section-7-zero-grad" class="markdown-section">
+<h2>7. 반복 학습과 <code>zero_grad()</code>의 역할</h2>
+<p>한 번 업데이트한 뒤에도 예측은 2.32라 정답 6과 차이가 있다. 다음 학습에서는 <strong>새 가중치 1.16으로 손실과 기울기를 다시 계산</strong>한다.</p>
+<p>반복 과정은 다음과 같다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart TD
+    Z[&quot;zero_grad()&lt;br/&gt;이전 기울기 비우기&quot;]
+    P[&quot;현재 가중치로 예측&quot;]
+    L[&quot;정답과 비교해 손실 계산&quot;]
+    B[&quot;backward()&lt;br/&gt;이번 손실의 기울기 계산&quot;]
+    S[&quot;step()&lt;br/&gt;가중치 업데이트&quot;]
+
+    Z --&gt; P --&gt; L --&gt; B --&gt; S
+    S --&gt;|&quot;바뀐 가중치를 유지하고 다음 반복&quot;| Z
+</code></pre>
+  </details>
+</figure>
+<p><code>zero_grad()</code>가 필요한 이유는 PyTorch가 기본적으로 <code>.grad</code>에 기울기를 <strong>누적</strong>하기 때문이다.</p>
+<p>첫 번째 학습에서 기울기가 −16이었다면, 첫 업데이트 후에도 <code>.grad</code>에는 그 값이 남아 있다. 다음 손실에서 새로 계산한 기울기가 −14.72일 때, 이전 값을 비우지 않으면 다음처럼 더해진다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo>−</mo><mn>16</mn><mo>+</mo><mo stretchy="false">(</mo><mo>−</mo><mn>14.72</mn><mo stretchy="false">)</mo><mo>=</mo><mo>−</mo><mn>30.72</mn></mrow><annotation encoding="application/x-tex">-16+(-14.72)=-30.72</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">16</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">−</span><span class="mord">14.72</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">30.72</span></span></span></span></span></div>
+<p>매번 새로 계산한 기울기로 업데이트하려는 경우에는 역전파 전에 이전 기울기를 비워야 한다.</p>
+<pre><code class="language-python">optimizer.zero_grad(set_to_none=True)
+</code></pre>
+<p><code>set_to_none=True</code>는 기울기 텐서를 숫자 0으로 채우는 대신 <code>.grad</code>를 <code>None</code>으로 비우는 방식이다. 이후 <code>backward()</code>가 이번 기울기를 채운다. <strong>가중치 <code>w</code>는 그대로 유지된다.</strong> <a href="https://docs.pytorch.org/docs/stable/generated/torch.optim.Optimizer.zero_grad.html" rel="noopener noreferrer">PyTorch 기울기 초기화 설명</a></p>
+<p>다음 코드는 초기 가중치 1에서 시작해 세 번 업데이트한다. <code>w</code>를 만드는 코드는 반복문 밖에 있으므로, 매회 1로 초기화되지 않는다.</p>
+<pre><code class="language-python">import torch
+
+# 시작할 때 한 번만 선언한다.
+x = torch.tensor(2.0)
+target = torch.tensor(6.0)
+w = torch.nn.Parameter(torch.tensor(1.0))
+
+optimizer = torch.optim.SGD([w], lr=0.01)
+
+for step in range(3):
+    # 가중치는 유지하고 이전 기울기만 비운다.
+    optimizer.zero_grad(set_to_none=True)
+
+    # 현재 가중치로 새 손실을 계산한다.
+    prediction = x * w
+    loss = (prediction - target) ** 2
+
+    # 이번 손실의 기울기를 계산한다.
+    loss.backward()
+
+    # 출력에 사용할 현재 값들을 보관한다.
+    w_before = w.item()
+    grad = w.grad.item()
+
+    # 가중치를 업데이트한다.
+    optimizer.step()
+
+    print(
+        f&quot;{step + 1}회 | &quot;
+        f&quot;가중치 {w_before:.4f} -&gt; {w.item():.4f} | &quot;
+        f&quot;업데이트 전 손실 {loss.item():.4f} | &quot;
+        f&quot;기울기 {grad:.4f}&quot;
+    )
+</code></pre>
+<p>실행 결과는 다음과 같다.</p>
+<pre><code class="language-text">1회 | 가중치 1.0000 -&gt; 1.1600 | 업데이트 전 손실 16.0000 | 기울기 -16.0000
+2회 | 가중치 1.1600 -&gt; 1.3072 | 업데이트 전 손실 13.5424 | 기울기 -14.7200
+3회 | 가중치 1.3072 -&gt; 1.4426 | 업데이트 전 손실 11.4623 | 기울기 -13.5424
+</code></pre>
+<p>각 회차의 시작 가중치를 보면 값이 이어지는 것을 확인할 수 있다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>회차</th>
+<th align="right">시작 가중치</th>
+<th align="right">해당 가중치로 계산한 손실</th>
+<th align="right">업데이트 후 가중치</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1회</td>
+<td align="right">1.0000</td>
+<td align="right">16.0000</td>
+<td align="right">1.1600</td>
+</tr>
+<tr>
+<td>2회</td>
+<td align="right">1.1600</td>
+<td align="right">13.5424</td>
+<td align="right">1.3072</td>
+</tr>
+<tr>
+<td>3회</td>
+<td align="right">1.3072</td>
+<td align="right">11.4623</td>
+<td align="right">1.4426</td>
+</tr>
+</tbody></table>
+</div>
+<p><strong>앞 회차에서 바꾼 가중치가 다음 회차의 예측에 사용되고, 그 예측에서 새 손실과 새 기울기가 계산된다.</strong></p>
+
+</section>
+<section id="section-8-lora" class="markdown-section">
+<h2>8. 실제 신경망과 LoRA에 적용하기</h2>
+<ul>
+<li><a href="transformer-dropout-train-eval.html"><code>train()</code>과 <code>eval()</code>의 차이로 이해하는 Dropout — Transformer와 LoRA에서 적용되는 위치</a></li>
+</ul>
+<p>가중치 하나인 예제에서는 다음과 같이 옵티마이저에 <code>[w]</code>를 전달했다.</p>
+<pre><code class="language-python">optimizer = torch.optim.SGD([w], lr=0.01)
+</code></pre>
+<p>실제 신경망에는 여러 레이어와 많은 가중치 텐서가 있다. 이때는 생성해 둔 모델에서 학습 가능한 가중치를 골라 전달한다.</p>
+<p>다음 코드의 <code>model</code>은 별도로 생성한 실제 신경망 객체를 뜻한다.</p>
+<pre><code class="language-python">trainable_weights = [
+    p for p in model.parameters() if p.requires_grad
+]
+
+optimizer = torch.optim.SGD(trainable_weights, lr=0.01)
+</code></pre>
+<p>이 코드를 풀어 읽으면 다음과 같다.</p>
+<blockquote>
+<p>모델의 가중치 텐서를 하나씩 꺼내고, <code>requires_grad=True</code>인 텐서만 골라 옵티마이저에 등록한다.</p>
+</blockquote>
+<p>여기서 <code>p</code>는 확률을 뜻하는 기호가 아니라, <strong>이번 차례에 꺼낸 가중치 텐서를 가리키는 변수 이름</strong>이다. 행렬 하나처럼 여러 숫자가 담긴 텐서일 수 있다.</p>
+<p>LoRA 학습에서는 일반적으로 기존 모델 가중치를 고정하고, 추가한 A·B 행렬을 학습 대상으로 지정한다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>가중치</th>
+<th><code>requires_grad</code></th>
+<th>위 코드가 만드는 목록</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>고정한 기존 모델 가중치</td>
+<td><code>False</code></td>
+<td>제외</td>
+</tr>
+<tr>
+<td>LoRA A 가중치</td>
+<td><code>True</code></td>
+<td>포함</td>
+</tr>
+<tr>
+<td>LoRA B 가중치</td>
+<td><code>True</code></td>
+<td>포함</td>
+</tr>
+</tbody></table>
+</div>
+<h3>토큰별 손실과 최종 평균 손실</h3>
+<p>언어 모델에서는 정답 토큰마다 손실을 계산한다.</p>
+<p>예를 들어 정답이 토큰 4개로 이루어져 있고, 모델이 각 정답 토큰에 다음 확률을 주었다고 가정하자. 아래 확률은 설명을 위해 정한 값이다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>채점 대상</th>
+<th align="right">정답 토큰에 준 확률 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span></th>
+<th align="right">토큰 손실 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mi>ln</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">-\ln(p)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">−</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">ln</span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mclose">)</span></span></span></span></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>토큰 1</td>
+<td align="right">0.7</td>
+<td align="right">약 0.3567</td>
+</tr>
+<tr>
+<td>토큰 2</td>
+<td align="right">0.8</td>
+<td align="right">약 0.2231</td>
+</tr>
+<tr>
+<td>토큰 3</td>
+<td align="right">0.5</td>
+<td align="right">약 0.6931</td>
+</tr>
+<tr>
+<td>토큰 4</td>
+<td align="right">0.9</td>
+<td align="right">약 0.1054</td>
+</tr>
+</tbody></table>
+</div>
+<p>여기까지는 <strong>토큰마다 손실이 하나씩 나온 상태</strong>다.</p>
+<p>손실을 평균내도록 설정했다면 이 네 값을 모아 최종 손실을 만든다. 각 토큰의 손실을 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="normal">ℓ</mi><mn>1</mn></msub><mo separator="true">,</mo><msub><mi mathvariant="normal">ℓ</mi><mn>2</mn></msub><mo separator="true">,</mo><msub><mi mathvariant="normal">ℓ</mi><mn>3</mn></msub><mo separator="true">,</mo><msub><mi mathvariant="normal">ℓ</mi><mn>4</mn></msub></mrow><annotation encoding="application/x-tex">\ell_1,\ell_2,\ell_3,\ell_4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">4</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>, 평균 손실을 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi></mrow><annotation encoding="application/x-tex">L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span>이라고 쓰면:</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>L</mi><mo>=</mo><mfrac><mrow><msub><mi mathvariant="normal">ℓ</mi><mn>1</mn></msub><mo>+</mo><msub><mi mathvariant="normal">ℓ</mi><mn>2</mn></msub><mo>+</mo><msub><mi mathvariant="normal">ℓ</mi><mn>3</mn></msub><mo>+</mo><msub><mi mathvariant="normal">ℓ</mi><mn>4</mn></msub></mrow><mn>4</mn></mfrac></mrow><annotation encoding="application/x-tex">L=\frac{\ell_1+\ell_2+\ell_3+\ell_4}{4}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0574em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">4</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">4</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>위 예시의 평균 손실은 약 0.3446이다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart TD
+    T1[&quot;토큰 1 손실&lt;br/&gt;약 0.3567&quot;]
+    T2[&quot;토큰 2 손실&lt;br/&gt;약 0.2231&quot;]
+    T3[&quot;토큰 3 손실&lt;br/&gt;약 0.6931&quot;]
+    T4[&quot;토큰 4 손실&lt;br/&gt;약 0.1054&quot;]
+    M[&quot;네 손실의 평균&lt;br/&gt;loss ≈ 0.3446&quot;]
+    B[&quot;loss.backward()&lt;br/&gt;평균 손실에 대한 가중치별 기울기 계산&quot;]
+    S[&quot;optimizer.step()&lt;br/&gt;각 가중치를 자기 기울기로 업데이트&quot;]
+
+    T1 --&gt; M
+    T2 --&gt; M
+    T3 --&gt; M
+    T4 --&gt; M
+    M --&gt; B --&gt; S
+</code></pre>
+  </details>
+</figure>
+<p><strong>토큰마다 손실을 계산하지만, 각 토큰의 손실로 가중치를 차례대로 업데이트하는 것은 아니다.</strong> 이 방식에서는 네 토큰의 손실을 평균낸 뒤 <code>backward()</code>를 실행하고, <code>step()</code>으로 한 번 업데이트한다.</p>
+<p>여기서 평균을 내는 대상은 <strong>채점 대상으로 지정된 토큰들</strong>이다. 예를 들어 상담과 정답 표가 함께 입력되더라도, <code>labels=-100</code>으로 지정한 상담·지시문 위치는 손실 평균에서 제외한다.</p>
+<h3>업데이트 기준은 특정 가중치에 대한 평균 손실의 기울기</h3>
+<p>같은 레이어에 붙은 LoRA A·B 가중치는 여러 토큰의 계산에 공유된다. 토큰 1을 계산할 때 쓰는 A와 토큰 2를 계산할 때 쓰는 A가 각각 별도로 존재하는 구조는 아니다.</p>
+<p>따라서 <strong>같은 가중치 하나가 여러 토큰의 손실에 영향을 줄 수 있다.</strong></p>
+<p>LoRA 행렬 안의 가중치 하나를 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi></mrow><annotation encoding="application/x-tex">w</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span></span>라고 하자. 각 토큰의 손실이 이 가중치에 얼마나 영향을 받는지 계산하면 다음 값들이 나온다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>기울기</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi mathvariant="normal">ℓ</mi><mn>1</mn></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\frac{\partial \ell_1}{\partial w}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2412em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8962em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.4101em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight" style="margin-right:0.0556em;">∂</span><span class="mord mtight"><span class="mord mtight">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3173em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></td>
+<td>가중치 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi></mrow><annotation encoding="application/x-tex">w</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span></span>가 변할 때 토큰 1의 손실이 얼마나 변하는가</td>
+</tr>
+<tr>
+<td><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi mathvariant="normal">ℓ</mi><mn>2</mn></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\frac{\partial \ell_2}{\partial w}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2412em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8962em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.4101em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight" style="margin-right:0.0556em;">∂</span><span class="mord mtight"><span class="mord mtight">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3173em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></td>
+<td>같은 가중치 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi></mrow><annotation encoding="application/x-tex">w</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span></span>가 변할 때 토큰 2의 손실이 얼마나 변하는가</td>
+</tr>
+<tr>
+<td><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi mathvariant="normal">ℓ</mi><mn>3</mn></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\frac{\partial \ell_3}{\partial w}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2412em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8962em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.4101em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight" style="margin-right:0.0556em;">∂</span><span class="mord mtight"><span class="mord mtight">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3173em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight">3</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></td>
+<td>같은 가중치 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi></mrow><annotation encoding="application/x-tex">w</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span></span>가 변할 때 토큰 3의 손실이 얼마나 변하는가</td>
+</tr>
+<tr>
+<td><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi mathvariant="normal">ℓ</mi><mn>4</mn></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\frac{\partial \ell_4}{\partial w}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2412em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8962em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.4101em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight" style="margin-right:0.0556em;">∂</span><span class="mord mtight"><span class="mord mtight">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3173em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight">4</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></td>
+<td>같은 가중치 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi></mrow><annotation encoding="application/x-tex">w</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span></span>가 변할 때 토큰 4의 손실이 얼마나 변하는가</td>
+</tr>
+</tbody></table>
+</div>
+<p>최종 손실이 네 토큰 손실의 평균이므로, 그 가중치에 대한 최종 기울기도 다음 관계를 갖는다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><menclose notation="box"><mstyle scriptlevel="0" displaystyle="false"><mstyle scriptlevel="0" displaystyle="false"><mstyle scriptlevel="0" displaystyle="true"><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>L</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac><mo>=</mo><mfrac><mn>1</mn><mn>4</mn></mfrac><mrow><mo fence="true">(</mo><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi mathvariant="normal">ℓ</mi><mn>1</mn></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac><mo>+</mo><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi mathvariant="normal">ℓ</mi><mn>2</mn></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac><mo>+</mo><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi mathvariant="normal">ℓ</mi><mn>3</mn></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac><mo>+</mo><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi mathvariant="normal">ℓ</mi><mn>4</mn></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac><mo fence="true">)</mo></mrow></mrow></mstyle></mstyle></mstyle></menclose></mrow><annotation encoding="application/x-tex">\boxed{
+\frac{\partial L}{\partial w}
+=
+\frac{1}{4}
+\left(
+\frac{\partial \ell_1}{\partial w}
++
+\frac{\partial \ell_2}{\partial w}
++
+\frac{\partial \ell_3}{\partial w}
++
+\frac{\partial \ell_4}{\partial w}
+\right)
+}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:3.08em;vertical-align:-1.29em;"></span><span class="mord"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.79em;"><span style="top:-5.08em;"><span class="pstrut" style="height:5.08em;"></span><span class="boxpad"><span class="mord"><span class="mord"><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal">L</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">4</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">4</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span></span></span></span></span><span style="top:-3.79em;"><span class="pstrut" style="height:5.08em;"></span><span class="katex-stretchy fbox" style="height:3.08em;border-style:solid;border-width:0.04em;"></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.29em;"><span></span></span></span></span></span></span></span></span></span></div>
+<p>분자와 분모가 무엇을 뜻하는지 풀면 다음과 같다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>L</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac><mo>=</mo><mtext>특정 가중치의 변화에 대한 전체 평균 손실의 순간변화율</mtext></mrow><annotation encoding="application/x-tex">\frac{\partial L}{\partial w}
+=
+\text{특정 가중치의 변화에 대한 전체 평균 손실의 순간변화율}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.0574em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal">L</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">특정</span><span class="mord"> </span><span class="mord hangul_fallback">가중치의</span><span class="mord"> </span><span class="mord hangul_fallback">변화에</span><span class="mord"> </span><span class="mord hangul_fallback">대한</span><span class="mord"> </span><span class="mord hangul_fallback">전체</span><span class="mord"> </span><span class="mord hangul_fallback">평균</span><span class="mord"> </span><span class="mord hangul_fallback">손실의</span><span class="mord"> </span><span class="mord hangul_fallback">순간변화율</span></span></span></span></span></span></div>
+<p>이 값이 해당 가중치의 <code>.grad</code>에 반영되고, 기본 SGD의 <code>step()</code>은 그 값을 사용한다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>새 가중치</mtext><mo>=</mo><mtext>기존 가중치</mtext><mo>−</mo><mtext>학습률</mtext><mo>×</mo><munder><munder><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>L</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>w</mi></mrow></mfrac><mo stretchy="true">⏟</mo></munder><mtext>전체 평균 손실 기준의 기울기</mtext></munder></mrow><annotation encoding="application/x-tex">\text{새 가중치}
+=
+\text{기존 가중치}
+-
+\text{학습률}\times
+\underbrace{\frac{\partial L}{\partial w}}_{\text{전체 평균 손실 기준의 기울기}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">새</span><span class="mord"> </span><span class="mord hangul_fallback">가중치</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord hangul_fallback">기존</span><span class="mord"> </span><span class="mord hangul_fallback">가중치</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord hangul_fallback">학습률</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.3838em;vertical-align:-2.0123em;"></span><span class="minner munder"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-1.3591em;"><span class="pstrut" style="height:3.3714em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord hangul_fallback mtight">전체</span><span class="mord mtight"> </span><span class="mord hangul_fallback mtight">평균</span><span class="mord mtight"> </span><span class="mord hangul_fallback mtight">손실</span><span class="mord mtight"> </span><span class="mord hangul_fallback mtight">기준의</span><span class="mord mtight"> </span><span class="mord hangul_fallback mtight">기울기</span></span></span></span></span><span style="top:-3.3714em;"><span class="pstrut" style="height:3.3714em;"></span><span class="minner munder"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span class="svg-align" style="top:-2.0374em;"><span class="pstrut" style="height:3.3714em;"></span><span class="katex-stretchy" style="height:0.548em;min-width:1.6em;"><span class="brace-left" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMinYMin slice"><path d="M0 6l6-6h17c12.688 0 19.313.3 20 1 4 4 7.313 8.3 10 13
+ 35.313 51.3 80.813 93.8 136.5 127.5 55.688 33.7 117.188 55.8 184.5 66.5.688
+ 0 2 .3 4 1 18.688 2.7 76 4.3 172 5h399450v120H429l-6-1c-124.688-8-235-61.7
+-331-161C60.687 138.7 32.312 99.3 7 54L0 41V6z"/></svg></span><span class="brace-center" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMidYMin slice"><path d="M199572 214
+c100.7 8.3 195.3 44 280 108 55.3 42 101.7 93 139 153l9 14c2.7-4 5.7-8.7 9-14
+ 53.3-86.7 123.7-153 211-199 66.7-36 137.3-56.3 212-62h199568v120H200432c-178.3
+ 11.7-311.7 78.3-403 201-6 8-9.7 12-11 12-.7.7-6.7 1-18 1s-17.3-.3-18-1c-1.3 0
+-5-4-11-12-44.7-59.3-101.3-106.3-170-141s-145.3-54.3-229-60H0V214z"/></svg></span><span class="brace-right" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMaxYMin slice"><path d="M399994 0l6 6v35l-6 11c-56 104-135.3 181.3-238 232-57.3
+ 28.7-117 45-179 50H-300V214h399897c43.3-7 81-15 113-26 100.7-33 179.7-91 237
+-174 2.7-5 6-9 10-13 .7-1 7.3-1 20-1h17z"/></svg></span></span></span><span style="top:-3.3714em;"><span class="pstrut" style="height:3.3714em;"></span><span class="mord"><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal">L</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.334em;"><span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:2.0123em;"><span></span></span></span></span></span></span></span></span></span></div>
+<p><strong>토큰별 손실의 기울기는 최종 기울기를 만드는 재료이고, 실제 업데이트 기준은 그것들을 함께 반영한 평균 손실의 기울기다.</strong></p>
+<p>평균 손실이 숫자 하나라고 해서 모든 가중치에 같은 기울기를 사용하는 것은 아니다. 가중치마다 모델의 출력에 영향을 주는 경로와 정도가 다르므로, <strong>같은 평균 손실을 기준으로 계산해도 가중치별 기울기는 달라진다.</strong></p>
+<p>또한 평균 손실을 줄이는 한 번의 업데이트가 모든 개별 토큰의 손실을 동시에 줄인다는 보장은 없다. 한 토큰의 손실은 줄고 다른 토큰의 손실은 늘어날 수도 있으며, 평균 손실은 그 변화들을 함께 반영한다.</p>
+<h3>손실 계산·역전파·업데이트의 역할 구분</h3>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>가중치 하나인 예제</th>
+<th>LoRA를 붙인 언어 모델</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>손실 계산</td>
+<td>예측 숫자와 정답 숫자를 비교</td>
+<td>토큰별 손실을 계산하고 채점 대상들의 평균을 구함</td>
+</tr>
+<tr>
+<td><code>backward()</code></td>
+<td><code>w</code>에 대한 손실의 기울기 계산</td>
+<td>각 LoRA 가중치에 대한 최종 평균 손실의 기울기 계산</td>
+</tr>
+<tr>
+<td><code>step()</code></td>
+<td>계산된 기울기로 <code>w</code> 업데이트</td>
+<td>각 LoRA 가중치를 자기 기울기로 업데이트</td>
+</tr>
+</tbody></table>
+</div>
+<p><strong>평균 손실을 계산하는 것은 모델 실행 단계이고, 그 평균 손실에 대한 가중치별 기울기를 계산하는 것이 역전파다.</strong> 마지막으로 옵티마이저가 그 기울기를 받아 가중치를 바꾼다.</p>
+<p>학습 대상으로 등록됐다고 해서 매번 모든 숫자가 바뀌는 것은 아니다. 기본 SGD에서는 어떤 가중치의 기울기가 0이면 해당 업데이트에서 그대로 유지된다.</p>
+<p>언어 모델처럼 복잡한 모델에서도 이 역할 분담은 같다. <strong>현재 가중치로 예측하고 → 채점 대상들의 손실을 모아 최종 손실을 구하고 → 가중치별 기울기를 계산하고 → 가중치를 바꾼 뒤 → 새 가중치로 다시 예측하는 과정</strong>으로 학습이 이어진다. <a href="https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html" rel="noopener noreferrer">PyTorch 공식 학습 루프 튜토리얼</a></p>
+
+</section>
+        <section class="markdown-related-documents" aria-labelledby="related-child-documents">
+    <h2 id="related-child-documents">이 문서에서 이어지는 내용</h2>
+    <ul><li><a href="transformer-dropout-train-eval.html">`train()`과 `eval()`의 차이로 이해하는 Dropout — Transformer와 LoRA에서 적용되는 위치</a></li></ul>
+  </section>
+      </article>
+    </div>
+  </main>
+  <a class="home-fab" href="../../index.html" aria-label="학습 홈으로 이동">⌂ 홈</a>
+  <!-- static-shell:global-navigation:start -->
+<nav class="global-learning-nav" data-project-root="../../" aria-label="공통 학습 문서 이동"><a href="../../index.html">홈</a><a href="../../projects.html">프로젝트</a><a href="../../blog.html">블로그</a><a href="../../wiki.html" aria-current="page">위키</a><a href="../../roadmap.html">로드맵</a><div class="global-learning-nav-record"><button type="button" class="global-learning-nav-record-trigger" aria-expanded="false" aria-controls="globalLearningRecordMenu" aria-haspopup="true" aria-label="기록 메뉴 열기">기록</button><div id="globalLearningRecordMenu" class="global-learning-nav-record-menu" hidden aria-label="학습 기록 이동"><a href="../../learning_history.html">학습 기록</a><a href="../../learning_backlog.html">학습 백로그</a></div></div></nav>
+<!-- static-shell:global-navigation:end -->
+  <script src="../../assets/js/global_nav.js?v=20260903-static-ui-1"></script>
+</body>
+</html>

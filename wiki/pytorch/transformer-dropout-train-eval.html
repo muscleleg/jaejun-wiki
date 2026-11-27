@@ -1,0 +1,545 @@
+<!doctype html>
+<!-- Generated from content/wiki/pytorch/transformer-dropout-train-eval.md. Do not edit directly. source-sha256:5d3093b2534e3bcd4a99cc86d634c44970b3ecb186327559390b51f641122d88 -->
+<html lang="ko">
+<head>
+<!-- static-shell:styles:start -->
+  <link rel="stylesheet" href="../../assets/css/site-theme.css?v=20261101-project-covers-2">
+  <link rel="stylesheet" href="../../assets/css/site-breadcrumb.css?v=20261101-project-covers-2">
+  <link rel="stylesheet" href="../../assets/css/site-title.css?v=20261101-project-covers-2">
+<!-- static-shell:styles:end -->
+  <!-- search-indexing:start -->
+  <meta name="robots" content="noindex">
+  <!-- search-indexing:end -->
+
+  <!-- google-tag:start -->
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-2ENL37HEDE"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-2ENL37HEDE');
+  </script>
+  <!-- google-tag:end -->
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="train·eval과 미분 기록·가중치 업데이트의 역할을 구분하고, Dropout의 수치 동작과 Transformer Attention·Feed Forward·LoRA 경로의 적용 위치를 그림과 실행 예제로 설명한다.">
+  <meta name="source-sha256" content="5d3093b2534e3bcd4a99cc86d634c44970b3ecb186327559390b51f641122d88">
+  <title>`train()`과 `eval()`의 차이로 이해하는 Dropout — Transformer와 LoRA에서 적용되는 위치</title>
+  <link rel="stylesheet" href="../../assets/css/wiki-reference.css?v=20261101-project-covers-2">
+  <link rel="stylesheet" href="../../assets/css/markdown-document.css?v=20261101-project-covers-2">
+  <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="../../assets/css/mermaid-diagram.css?v=20261117-mermaid-orthogonal-compact">
+  <script defer src="../../assets/vendor/mermaid/mermaid.tiny.js?v=12.3.0"></script>
+  <script defer src="../../assets/js/mermaid-diagrams.js?v=20261117-mermaid-orthogonal-compact"></script>
+  <!-- machine-readable-metadata:start -->
+  <link rel="canonical" href="https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/transformer-dropout-train-eval.html">
+  <link rel="alternate" type="application/json" href="../../site_manifest.json" title="사이트 문서 색인">
+  <link rel="alternate" type="application/json" href="../../knowledge_manifest.json" title="기술 위키 문서 색인">
+  <link rel="alternate" type="application/json" href="../../concept_graph.json" title="지식 개념 그래프">
+  <link rel="alternate" type="text/plain" href="../../llms.txt" title="LLM용 사이트 안내">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="`train()`과 `eval()`의 차이로 이해하는 Dropout — Transformer와 LoRA에서 적용되는 위치">
+  <meta property="og:description" content="train·eval과 미분 기록·가중치 업데이트의 역할을 구분하고, Dropout의 수치 동작과 Transformer Attention·Feed Forward·LoRA 경로의 적용 위치를 그림과 실행 예제로 설명한다.">
+  <meta property="og:url" content="https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/transformer-dropout-train-eval.html">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/transformer-dropout-train-eval.html#page","url":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/transformer-dropout-train-eval.html","name":"`train()`과 `eval()`의 차이로 이해하는 Dropout — Transformer와 LoRA에서 적용되는 위치","description":"train·eval과 미분 기록·가중치 업데이트의 역할을 구분하고, Dropout의 수치 동작과 Transformer Attention·Feed Forward·LoRA 경로의 적용 위치를 그림과 실행 예제로 설명한다.","inLanguage":"ko","isPartOf":{"@id":"https://muscleleg.github.io/jaejun-wiki/#website"},"mainEntityOfPage":{"@id":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/transformer-dropout-train-eval.html"},"headline":"`train()`과 `eval()`의 차이로 이해하는 Dropout — Transformer와 LoRA에서 적용되는 위치","about":[{"@type":"Thing","@id":"https://muscleleg.github.io/jaejun-wiki/concept_graph.json#topics-training-loop","name":"학습 원리","identifier":"topics-training-loop"},{"@type":"Thing","@id":"https://muscleleg.github.io/jaejun-wiki/concept_graph.json#topics-lora","name":"LoRA","identifier":"topics-lora"}]},{"@type":"WebSite","@id":"https://muscleleg.github.io/jaejun-wiki/#website","url":"https://muscleleg.github.io/jaejun-wiki/","name":"공부의 흐름을 기록하는 기술 위키","inLanguage":"ko"},{"@type":"BreadcrumbList","@id":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/transformer-dropout-train-eval.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://muscleleg.github.io/jaejun-wiki/"},{"@type":"ListItem","position":2,"name":"기술 위키","item":"https://muscleleg.github.io/jaejun-wiki/wiki.html"},{"@type":"ListItem","position":3,"name":"PyTorch","item":"https://muscleleg.github.io/jaejun-wiki/wiki.html#wiki-category-pytorch"},{"@type":"ListItem","position":4,"name":"데이터에서 y = 3x + 2 를 찾아내기","item":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/pytorch_linear_regression_learning.html"},{"@type":"ListItem","position":5,"name":"PyTorch의 학습 과정 이해하기 — 손실 계산부터 역전파와 가중치 업데이트까지","item":"https://muscleleg.github.io/jaejun-wiki/wiki/pytorch/pytorch-training-loop-loss-backward-step.html"},{"@type":"ListItem","position":6,"name":"`train()`과 `eval()`의 차이로 이해하는 Dropout — Transformer와 LoRA에서 적용되는 위치"}]}]}
+  </script>
+  <!-- machine-readable-metadata:end -->
+  <link rel="stylesheet" href="../../assets/css/navigation.css?v=20260903-static-shell-1">
+</head>
+<body class="wiki-reference markdown-document site-breadcrumb-shell">
+<!-- static-shell:breadcrumb:start -->
+<nav class="site-breadcrumb" aria-label="문서 경로"><a href="../../index.html">⌂ 홈</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki.html">기술 위키</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki.html#wiki-category-pytorch">PyTorch</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki/pytorch/pytorch_linear_regression_learning.html">데이터에서 y = 3x + 2 를 찾아내기</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki/pytorch/pytorch-training-loop-loss-backward-step.html">PyTorch의 학습 과정 이해하기 — 손실 계산부터 역전파와 가중치 업데이트까지</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><span aria-current="page">`train()`과 `eval()`의 차이로 이해하는 Dropout — Transformer와 LoRA에서 적용되는 위치</span></nav>
+<!-- static-shell:breadcrumb:end -->
+
+  <main class="wrap">
+    <header id="overview" class="hero site-page-header">
+      <h1>`train()`과 `eval()`의 차이로 이해하는 Dropout — Transformer와 LoRA에서 적용되는 위치</h1>
+      <p class="lead">train·eval과 미분 기록·가중치 업데이트의 역할을 구분하고, Dropout의 수치 동작과 Transformer Attention·Feed Forward·LoRA 경로의 적용 위치를 그림과 실행 예제로 설명한다.</p>
+    </header>
+    <div class="markdown-document-meta">
+      
+      <div class="markdown-actions"><a href="../../wiki.html">← 기술 위키</a></div>
+    </div>
+    <div class="markdown-layout">
+      <nav class="markdown-toc" aria-label="문서 목차">
+        <p>문서 목차</p>
+        <a href="#section-1-train-eval">1. <code>train()</code>과 <code>eval()</code>이 바꾸는 것</a>
+        <a href="#section-2-dropout-0">2. Dropout은 어떤 값을 0으로 만드는가?</a>
+        <a href="#section-3-transformer">3. Transformer 레이어의 어느 위치에 들어가는가?</a>
+        <a href="#section-4-attention-feed-forward-dropout">4. Attention과 Feed Forward 내부의 Dropout</a>
+        <a href="#section-5-lora-dropout">5. LoRA 경로에 추가하는 Dropout</a>
+        <a href="#section-6-train-eval">6. 코드로 확인하는 <code>train()</code>과 <code>eval()</code>의 차이</a>
+        <a href="#section-7-qwen-lora">7. 현재 Qwen·LoRA 실습 설정과 손실 비교</a>
+      </nav>
+      <article class="markdown-content">
+        <div class="markdown-lead"><p>모델을 학습하거나 평가하는 코드에는 다음 두 명령이 자주 등장한다.</p>
+<pre><code class="language-python">model.train()
+model.eval()
+</code></pre>
+<p>이름만 보면 학습을 켜거나 끄는 명령처럼 보이지만, 실제 역할은 <strong>학습할 때와 평가할 때 다르게 동작하는 레이어의 계산 방식을 전환하는 것</strong>이다.</p>
+<p>그 차이를 만드는 대표적인 연산이 <strong>Dropout</strong>이다. Dropout은 학습 중 계산에 사용되는 값 일부를 무작위로 0으로 만든다. 평가 모드에서는 이 누락을 적용하지 않는다.</p>
+</div>
+        <section id="section-1-train-eval" class="markdown-section">
+<h2>1. <code>train()</code>과 <code>eval()</code>이 바꾸는 것</h2>
+<p>PyTorch 모델은 자신과 내부 레이어들이 학습 모드인지 평가 모드인지 나타내는 상태를 갖는다.</p>
+<pre><code class="language-python">model.train()  # 학습 모드로 전환
+model.eval()   # 평가 모드로 전환
+</code></pre>
+<p>레이어 중에는 이 상태에 따라 계산 방식을 바꾸는 것이 있다. Dropout이 그 예다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th><code>train()</code> 상태</th>
+<th><code>eval()</code> 상태</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Dropout</td>
+<td>설정된 확률로 일부 값을 누락시킴</td>
+<td>값을 누락시키지 않음</td>
+</tr>
+<tr>
+<td>미분 기록</td>
+<td>모드 자체가 기록 여부를 결정하지 않음</td>
+<td>모드 자체가 기록 여부를 결정하지 않음</td>
+</tr>
+<tr>
+<td>가중치 업데이트</td>
+<td>모드 전환만으로 업데이트하지 않음</td>
+<td>모드 전환만으로 업데이트하지 않음</td>
+</tr>
+</tbody></table>
+</div>
+<p><strong><code>eval()</code> 상태에서도 기울기를 계산하고 가중치를 업데이트할 수 있다.</strong> 미분 기록이 켜져 있고 학습 대상 가중치가 있다면, 손실을 구하고 <code>backward()</code>와 <code>step()</code>을 실행할 수 있기 때문이다.</p>
+<p>각 명령의 역할을 구분하면 다음과 같다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>model.train()</code> / <code>model.eval()</code></td>
+<td>일부 레이어의 <strong>계산 방식</strong>을 전환</td>
+</tr>
+<tr>
+<td><code>torch.no_grad()</code></td>
+<td>블록 안에서 새로 수행하는 연산의 <strong>미분 기록을 끔</strong></td>
+</tr>
+<tr>
+<td><code>loss.backward()</code></td>
+<td>손실에 대한 <strong>가중치별 기울기를 계산</strong></td>
+</tr>
+<tr>
+<td><code>optimizer.step()</code></td>
+<td>계산된 기울기를 사용해 <strong>가중치를 업데이트</strong></td>
+</tr>
+</tbody></table>
+</div>
+<p>따라서 평가할 때 <code>eval()</code>과 <code>no_grad()</code>를 함께 사용하는 것은 서로 다른 두 설정을 적용하는 것이다. <a href="https://docs.pytorch.org/docs/stable/notes/autograd.html#evaluation-mode-nn-module-eval" rel="noopener noreferrer">PyTorch 평가 모드 설명</a></p>
+
+</section>
+<section id="section-2-dropout-0" class="markdown-section">
+<h2>2. Dropout은 어떤 값을 0으로 만드는가?</h2>
+<p>Dropout은 <strong>자신에게 들어온 텐서의 일부 원소를 무작위로 0으로 만드는 연산</strong>이다.</p>
+<p>예를 들어 어떤 레이어의 계산 결과가 다음과 같다고 하자.</p>
+<pre><code class="language-text">[2, 4, 6, 8]
+</code></pre>
+<p>각 값을 50% 확률로 누락시키는 Dropout을 통과할 때, 첫째와 셋째 값이 누락됐다고 가정하면 다음과 같은 결과가 나올 수 있다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>위치</th>
+<th align="right">들어온 값</th>
+<th>이번 계산에서 선택된 처리</th>
+<th align="right">출력값</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>첫째</td>
+<td align="right">2</td>
+<td>누락</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>둘째</td>
+<td align="right">4</td>
+<td>유지하고 크기 보정</td>
+<td align="right">8</td>
+</tr>
+<tr>
+<td>셋째</td>
+<td align="right">6</td>
+<td>누락</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td>넷째</td>
+<td align="right">8</td>
+<td>유지하고 크기 보정</td>
+<td align="right">16</td>
+</tr>
+</tbody></table>
+</div>
+<p>결과는 다음과 같다.</p>
+<pre><code class="language-text">[0, 8, 0, 16]
+</code></pre>
+<p>남은 값이 2배가 된 이유는, 일부 값을 없애면서 전체적인 크기가 줄어드는 것을 보정하기 위해서다.</p>
+<p>누락 확률을 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span>라고 하면 PyTorch는 남긴 값에 다음 배율을 적용한다.</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>유지한 값의 배율</mtext><mo>=</mo><mfrac><mn>1</mn><mrow><mn>1</mn><mo>−</mo><mi>d</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\text{유지한 값의 배율}=\frac{1}{1-d}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord hangul_fallback">유지한</span><span class="mord"> </span><span class="mord hangul_fallback">값의</span><span class="mord"> </span><span class="mord hangul_fallback">배율</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0908em;vertical-align:-0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal">d</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>누락 확률이 0.5라면:</p>
+<div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mfrac><mn>1</mn><mrow><mn>1</mn><mo>−</mo><mn>0.5</mn></mrow></mfrac><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\frac{1}{1-0.5}=2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.0908em;vertical-align:-0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">0.5</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span></span></div>
+<p><strong>각 원소를 독립적으로 누락시키므로, 한 번의 계산에서 반드시 정확히 절반이 0이 되는 것은 아니다.</strong> 다음 계산에서는 다른 위치가 선택될 수도 있다. 평가 모드에서는 누락과 이 배율 보정을 적용하지 않고 입력값을 그대로 통과시킨다. <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Dropout" rel="noopener noreferrer">PyTorch Dropout 문서</a></p>
+<h3>왜 일부 값을 없애면서 학습할까?</h3>
+<p>특정 중간값들이 항상 함께 사용되면, 모델이 그 조합에 지나치게 의존할 수 있다.</p>
+<p>Dropout을 적용하면 어떤 계산에서는 일부 값이 빠진 상태로도 예측해야 한다. 이를 통해 특정 값들에 대한 과도한 의존을 줄이고, 학습 데이터에만 맞춰지는 과적합을 억제하려는 것이다.</p>
+<h3>가중치를 0으로 초기화하는 것과의 차이</h3>
+<p>Dropout에서 0으로 만드는 대상은 <strong>그 계산을 통과하는 텐서의 값</strong>이다.</p>
+<p>예를 들어 LoRA B를 처음에 0으로 초기화하는 것과는 다음 차이가 있다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>0으로 만드는 대상</th>
+<th>적용 시점</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>LoRA B의 0 초기화</td>
+<td>B 행렬의 가중치</td>
+<td>어댑터를 처음 만들 때</td>
+</tr>
+<tr>
+<td>Dropout</td>
+<td>Dropout을 통과하는 텐서의 일부 값</td>
+<td>학습 모드에서 계산할 때마다</td>
+</tr>
+</tbody></table>
+</div>
+<p>Dropout으로 어떤 값이 누락됐다고 해서, 그 값을 만드는 가중치가 영구적으로 0으로 바뀌는 것은 아니다.</p>
+
+</section>
+<section id="section-3-transformer" class="markdown-section">
+<h2>3. Transformer 레이어의 어느 위치에 들어가는가?</h2>
+<p><strong>Dropout의 위치는 모델 구현에 따라 다르다.</strong></p>
+<p>아래 그림은 위치를 구체적으로 이해하기 위해 <strong>PyTorch의 기본 <code>TransformerEncoderLayer</code>, <code>norm_first=False</code> 구성</strong>을 기준으로 한다. 현재 사용하는 모든 Transformer가 이 구조와 동일하다는 뜻은 아니다.</p>
+<p>이 구성에는 다음 위치에 Dropout이 있다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>번호</th>
+<th>위치</th>
+<th>누락시키는 값</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>①</td>
+<td>Attention 내부의 Softmax 뒤</td>
+<td>토큰 사이의 Attention 가중치 일부</td>
+</tr>
+<tr>
+<td>②</td>
+<td>Attention 출력 뒤, 잔차 덧셈 전</td>
+<td>Attention이 만든 출력값 일부</td>
+</tr>
+<tr>
+<td>③</td>
+<td>Feed Forward 내부의 활성화 함수 뒤</td>
+<td>중간 계산값 일부</td>
+</tr>
+<tr>
+<td>④</td>
+<td>Feed Forward 출력 뒤, 잔차 덧셈 전</td>
+<td>Feed Forward가 만든 출력값 일부</td>
+</tr>
+</tbody></table>
+</div>
+<p>전체 레이어에서의 위치를 먼저 보자.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart TD
+    H[&quot;레이어 입력 h&quot;]
+    ATTN[&quot;Self-Attention&lt;br/&gt;내부에 Dropout ①&quot;]
+    D2[&quot;Dropout ②&lt;br/&gt;Attention 출력 일부 누락&quot;]
+    ADD1[&quot;더하기&quot;]
+    N1[&quot;LayerNorm&quot;]
+    FFN[&quot;Feed Forward&lt;br/&gt;내부에 Dropout ③&quot;]
+    D4[&quot;Dropout ④&lt;br/&gt;Feed Forward 출력 일부 누락&quot;]
+    ADD2[&quot;더하기&quot;]
+    N2[&quot;LayerNorm&quot;]
+    OUT[&quot;다음 레이어로 전달&quot;]
+
+    H --&gt; ATTN --&gt; D2 --&gt; ADD1
+    H --&gt;|&quot;입력을 그대로 전달하는 잔차 경로&quot;| ADD1
+    ADD1 --&gt; N1 --&gt; FFN --&gt; D4 --&gt; ADD2
+    N1 --&gt;|&quot;입력을 그대로 전달하는 잔차 경로&quot;| ADD2
+    ADD2 --&gt; N2 --&gt; OUT
+
+    classDef dropout fill:#fff1d6,stroke:#bd7b13,color:#302000;
+    class D2,D4 dropout;
+</code></pre>
+  </details>
+</figure>
+<p>그림의 <strong>잔차 경로</strong>는 해당 계산 블록의 입력을 출력에 다시 더하는 경로다. 이 예시에서 Dropout ②와 ④는 <strong>새로 계산한 출력에 적용되고, 그 뒤에 잔차 입력을 더한다.</strong></p>
+<p>PyTorch의 기본 Encoder 레이어 구현에서 이 계산 순서를 확인할 수 있다. <a href="https://github.com/pytorch/pytorch/blob/main/torch/nn/modules/transformer.py" rel="noopener noreferrer">Transformer 레이어 구현</a></p>
+
+</section>
+<section id="section-4-attention-feed-forward-dropout" class="markdown-section">
+<h2>4. Attention과 Feed Forward 내부의 Dropout</h2>
+<h3>4.1. Attention에서는 Softmax 뒤에 적용될 수 있다</h3>
+<p>Attention은 Q와 K를 이용해 토큰 사이의 점수를 계산하고, Softmax로 참조 비중을 만든다. 그 비중으로 V를 가중합한다.</p>
+<p>Dropout ①은 이때 <strong>Softmax로 얻은 Attention 가중치에 적용</strong>된다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart TD
+    H[&quot;Attention 입력&quot;]
+    QK[&quot;Q·K 계산&quot;]
+    SCORE[&quot;Q와 K로 토큰 사이 점수 계산&quot;]
+    SOFTMAX[&quot;Softmax&lt;br/&gt;토큰 사이의 참조 비중&quot;]
+    D1[&quot;Dropout ①&lt;br/&gt;참조 비중 일부를 0으로 처리&quot;]
+    V[&quot;V 계산&quot;]
+    MIX[&quot;Dropout을 거친 참조 비중으로&lt;br/&gt;V를 가중합&quot;]
+    PROJ[&quot;헤드 결합과 출력 Linear&quot;]
+    D2[&quot;Dropout ②&lt;br/&gt;Attention 출력 일부 누락&quot;]
+    OUT[&quot;잔차 덧셈으로 전달&quot;]
+
+    H --&gt; QK --&gt; SCORE --&gt; SOFTMAX --&gt; D1 --&gt; MIX
+    H --&gt; V --&gt; MIX
+    MIX --&gt; PROJ --&gt; D2 --&gt; OUT
+
+    classDef dropout fill:#fff1d6,stroke:#bd7b13,color:#302000;
+    class D1,D2 dropout;
+</code></pre>
+  </details>
+</figure>
+<p>여기서 두 Dropout은 적용 대상이 다르다.</p>
+<ul>
+<li><strong>①</strong>은 V를 섞는 데 사용할 참조 비중 일부를 누락시킨다.</li>
+<li><strong>②</strong>는 V를 섞고 출력 변환까지 거친 결과값 일부를 누락시킨다.</li>
+</ul>
+<p>①에서 말하는 Attention 가중치는 학습 파라미터인 Q·K·V 행렬 자체가 아니다. <strong>Q와 K로 이번 입력을 계산해서 얻은 참조 비중</strong>이다.</p>
+<p>또한 이 Softmax는 모델 맨 끝에서 단어장의 다음 토큰 확률을 구하는 Softmax와 위치와 역할이 다르다. 여기서는 <strong>입력 토큰들 사이에서 어느 정보를 얼마나 참조할지</strong> 계산한다. <a href="https://docs.pytorch.org/docs/main/generated/torch.nn.functional.scaled_dot_product_attention.html" rel="noopener noreferrer">PyTorch Attention 계산 설명</a></p>
+<h3>4.2. Feed Forward에서는 중간값과 출력에 적용될 수 있다</h3>
+<p>이 예시의 Feed Forward는 첫 번째 Linear로 값을 변환하고, 활성화 함수를 거친 뒤, 두 번째 Linear로 다시 변환한다.</p>
+<p>Dropout ③은 중간에, ④는 최종 출력 쪽에 있다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    X[&quot;Feed Forward 입력&quot;] --&gt; L1[&quot;첫 번째 Linear&quot;]
+    L1 --&gt; ACT[&quot;활성화 함수&lt;br/&gt;ReLU 또는 GELU&quot;]
+    ACT --&gt; D3[&quot;Dropout ③&quot;]
+    D3 --&gt; L2[&quot;두 번째 Linear&quot;]
+    L2 --&gt; D4[&quot;Dropout ④&quot;]
+    D4 --&gt; OUT[&quot;잔차 덧셈으로 전달&quot;]
+
+    classDef dropout fill:#fff1d6,stroke:#bd7b13,color:#302000;
+    class D3,D4 dropout;
+</code></pre>
+  </details>
+</figure>
+<p>이처럼 <strong>Dropout은 Transformer 레이어 하나를 통째로 없애는 기능이 아니다.</strong> 모델을 구성할 때 지정한 위치에서, 그곳을 통과하는 텐서의 일부 값을 누락시키는 연산이다.</p>
+<p>현대 언어 모델은 정규화 위치나 Feed Forward 구조, Dropout의 유무와 위치가 다를 수 있으므로 실제 모델의 구현과 설정을 함께 확인해야 한다.</p>
+
+</section>
+<section id="section-5-lora-dropout" class="markdown-section">
+<h2>5. LoRA 경로에 추가하는 Dropout</h2>
+<p>LoRA는 기존 가중치를 고정하고, 작은 A·B 행렬을 추가해 보정값을 학습하는 방법이다.</p>
+<p>Q 계산에 LoRA를 붙였다면 같은 입력으로 두 경로를 계산한다.</p>
+<ol>
+<li>기존 Q 가중치를 사용하는 경로</li>
+<li>LoRA A와 B를 사용하는 보정 경로</li>
+</ol>
+<p>PEFT의 기본 LoRA 선형 레이어에서 <code>lora_dropout</code>을 설정하면, <strong>보정 경로의 A에 들어가는 입력</strong>에 Dropout이 적용된다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart TD
+    X[&quot;같은 입력 x&quot;]
+    BASE[&quot;기존 Q 가중치로 계산&quot;]
+    D[&quot;LoRA Dropout&lt;br/&gt;보정 경로 입력의 일부 값 누락&quot;]
+    A[&quot;LoRA A&quot;]
+    B[&quot;LoRA B&quot;]
+    SCALE[&quot;보정값에 배율 적용&quot;]
+    ADD[&quot;기존 계산 결과와 보정값 더하기&quot;]
+    Q[&quot;보정된 Q&quot;]
+
+    X --&gt; BASE --&gt; ADD
+    X --&gt; D --&gt; A --&gt; B --&gt; SCALE --&gt; ADD
+    ADD --&gt; Q
+
+    classDef dropout fill:#fff1d6,stroke:#bd7b13,color:#302000;
+    class D dropout;
+</code></pre>
+  </details>
+</figure>
+<p>이때 기존 Q 계산 경로에 들어가는 입력은 그대로 유지된다. <strong>LoRA 경로에서 사용하는 입력에만 해당 Dropout이 적용</strong>되는 것이다. <a href="https://github.com/huggingface/peft/blob/main/src/peft/tuners/lora/layer.py" rel="noopener noreferrer">PEFT LoRA 구현</a></p>
+<p>예를 들어 다음 설정에서:</p>
+<pre><code class="language-python">lora_dropout=0.1
+</code></pre>
+<p><code>0.1</code>은 보정 경로로 들어가는 각 입력 원소를 학습 중에 10% 확률로 누락시키겠다는 뜻이다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>설정과 모드</th>
+<th>LoRA Dropout 동작</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>lora_dropout=0.1</code>, 학습 모드</td>
+<td>각 입력 원소를 10% 확률로 누락</td>
+</tr>
+<tr>
+<td><code>lora_dropout=0.1</code>, 평가 모드</td>
+<td>입력을 그대로 통과</td>
+</tr>
+<tr>
+<td><code>lora_dropout=0.0</code></td>
+<td>학습 모드에서도 누락 없음</td>
+</tr>
+</tbody></table>
+</div>
+<p>이것은 3~4절에서 본 Transformer 본체의 Dropout과 <strong>별도로 설정하는 Dropout</strong>이다.</p>
+
+</section>
+<section id="section-6-train-eval" class="markdown-section">
+<h2>6. 코드로 확인하는 <code>train()</code>과 <code>eval()</code>의 차이</h2>
+<p>다음 예제는 모델 가중치 업데이트 없이, <strong>Dropout 자체가 모드에 따라 어떻게 다른 값을 내놓는지</strong> 확인한다.</p>
+<p>같은 입력을 두 번 계산한 뒤 평가 모드로 바꿔 다시 계산한다.</p>
+<pre><code class="language-python">import torch
+
+torch.manual_seed(0)
+
+x = torch.tensor([2.0, 4.0, 6.0, 8.0])
+dropout = torch.nn.Dropout(p=0.5)
+
+# 학습 모드: 계산할 때마다 누락할 위치를 무작위로 선택한다.
+dropout.train()
+
+print(&quot;train 첫 번째:&quot;, dropout(x).tolist())
+print(&quot;train 두 번째:&quot;, dropout(x).tolist())
+
+# 평가 모드: 값을 누락시키거나 배율을 적용하지 않는다.
+dropout.eval()
+
+print(&quot;eval:&quot;, dropout(x).tolist())
+</code></pre>
+<p>PyTorch <code>2.8.0+cu126</code>의 별도 CPU 프로세스에서 확인한 값은 다음과 같다.</p>
+<pre><code class="language-text">train 첫 번째: [0.0, 0.0, 12.0, 0.0]
+train 두 번째: [0.0, 0.0, 12.0, 16.0]
+eval: [2.0, 4.0, 6.0, 8.0]
+</code></pre>
+<p>첫 번째 계산에서는 6에 해당하는 값만 남았고, 두 번째 계산에서는 6과 8에 해당하는 값이 남았다. 유지한 값에는 2배 보정이 적용됐다.</p>
+<p>평가 모드에서는 원래 입력이 그대로 나왔다.</p>
+<p><code>torch.manual_seed(0)</code>은 난수 생성의 시작 상태를 지정한다. 실행 환경이나 버전에 따라 구체적인 무작위 결과는 달라질 수 있지만, 여기서 확인할 핵심은 다음 두 동작이다.</p>
+<ul>
+<li>학습 모드에서는 입력이 같아도 누락 위치가 달라질 수 있다.</li>
+<li>평가 모드의 Dropout은 입력값을 그대로 통과시킨다.</li>
+</ul>
+<p>이 예제에는 <code>backward()</code>나 <code>step()</code>이 없다. <strong>가중치를 학습하지 않아도, 모드에 따라 계산 결과가 달라질 수 있다는 것</strong>을 보여 준다.</p>
+
+</section>
+<section id="section-7-qwen-lora" class="markdown-section">
+<h2>7. 현재 Qwen·LoRA 실습 설정과 손실 비교</h2>
+<p>앞의 Transformer 그림은 Dropout의 위치를 설명하기 위한 기본 Encoder 구조다. 현재 실습하는 Qwen3의 구조를 그대로 그린 것은 아니다.</p>
+<p>Qwen3-1.7B의 공식 설정에는 다음 값이 들어 있다.</p>
+<pre><code class="language-python">attention_dropout = 0.0
+</code></pre>
+<p>실습 중인 LoRA 모델에서도 다음 설정을 확인했다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th align="right">확인한 값</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Attention Dropout</td>
+<td align="right">0.0</td>
+</tr>
+<tr>
+<td>LoRA Dropout</td>
+<td align="right">0.0</td>
+</tr>
+<tr>
+<td>누락 확률이 0보다 큰 <code>nn.Dropout</code> 모듈</td>
+<td align="right">없음</td>
+</tr>
+<tr>
+<td>BatchNorm 모듈</td>
+<td align="right">없음</td>
+</tr>
+</tbody></table>
+</div>
+<p>따라서 <strong>현재 실습에서는 <code>train()</code>과 <code>eval()</code>을 바꾸어도 Dropout으로 값을 누락시키는 차이는 발생하지 않는다.</strong> <a href="https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/config.json" rel="noopener noreferrer">Qwen3-1.7B 공식 설정</a></p>
+<p>하지만 Dropout을 사용하는 모델에서는 손실을 비교할 때 모드가 중요해진다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>측정 조건</th>
+<th>손실에 반영될 수 있는 변화</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>학습 모드에서 여러 번 계산</td>
+<td>Dropout의 무작위 누락 위치 변화</td>
+</tr>
+<tr>
+<td>평가 모드에서 계산</td>
+<td>Dropout의 무작위 누락을 끈 상태의 결과</td>
+</tr>
+<tr>
+<td>가중치 업데이트 전후 비교</td>
+<td>가중치 변경 효과를 확인하려면 측정 모드를 같게 유지해야 함</td>
+</tr>
+</tbody></table>
+</div>
+<p>가중치 변경 효과를 비교하려면 <strong>업데이트 전과 후에 같은 입력·정답을 사용하고, 둘 다 같은 평가 모드에서 측정하는 방식</strong>이 적절하다.</p>
+<p>평가 코드에서 두 설정을 함께 쓰는 이유도 여기서 구분할 수 있다.</p>
+<pre><code class="language-python">model.eval()
+
+with torch.no_grad():
+    output = model(...)
+</code></pre>
+<ul>
+<li><code>eval()</code>은 Dropout처럼 모드에 따라 동작이 달라지는 레이어를 평가 방식으로 전환한다.</li>
+<li><code>no_grad()</code>는 이번 계산의 역전파용 미분 기록을 만들지 않도록 한다.</li>
+</ul>
+<p><strong>계산 방식의 전환과 미분 기록의 제어는 서로 다른 역할</strong>이므로, 평가 단계에서 두 명령을 함께 사용하는 것이다.</p>
+
+</section>
+        
+      </article>
+    </div>
+  </main>
+  <a class="home-fab" href="../../index.html" aria-label="학습 홈으로 이동">⌂ 홈</a>
+  <!-- static-shell:global-navigation:start -->
+<nav class="global-learning-nav" data-project-root="../../" aria-label="공통 학습 문서 이동"><a href="../../index.html">홈</a><a href="../../projects.html">프로젝트</a><a href="../../blog.html">블로그</a><a href="../../wiki.html" aria-current="page">위키</a><a href="../../roadmap.html">로드맵</a><div class="global-learning-nav-record"><button type="button" class="global-learning-nav-record-trigger" aria-expanded="false" aria-controls="globalLearningRecordMenu" aria-haspopup="true" aria-label="기록 메뉴 열기">기록</button><div id="globalLearningRecordMenu" class="global-learning-nav-record-menu" hidden aria-label="학습 기록 이동"><a href="../../learning_history.html">학습 기록</a><a href="../../learning_backlog.html">학습 백로그</a></div></div></nav>
+<!-- static-shell:global-navigation:end -->
+  <script src="../../assets/js/global_nav.js?v=20260903-static-ui-1"></script>
+</body>
+</html>
