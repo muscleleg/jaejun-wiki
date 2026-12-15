@@ -1,0 +1,730 @@
+<!doctype html>
+<!-- Generated from content/wiki/infrastructure/gpu-interconnects-llm-inference-training.md. Do not edit directly. source-sha256:ad2fd5a0e2ec0a995f1c9b79fe12bf9f7957fad0235446181c88169ff650a397 -->
+<html lang="ko">
+<head>
+<!-- static-shell:styles:start -->
+  <link rel="stylesheet" href="../../assets/css/site-theme.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/site-breadcrumb.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/site-title.css?v=20261209-visual-reading-1">
+<!-- static-shell:styles:end -->
+  <!-- search-indexing:start -->
+  <meta name="robots" content="noindex">
+  <!-- search-indexing:end -->
+
+  <!-- google-tag:start -->
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-2ENL37HEDE"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-2ENL37HEDE');
+  </script>
+  <!-- google-tag:end -->
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PCIe·NVLink·InfiniBand의 연결 범위와 대역폭 비교, TP·PP·Prefill/Decode 및 분산 학습의 메모리·통신 비용을 설명한다.">
+  <meta name="source-sha256" content="ad2fd5a0e2ec0a995f1c9b79fe12bf9f7957fad0235446181c88169ff650a397">
+  <title>GPU 16개를 어떻게 연결할까? PCIe·NVLink·InfiniBand와 LLM 추론·학습</title>
+  <link rel="stylesheet" href="../../assets/css/wiki-reference.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/markdown-document.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/mermaid-diagram.css?v=20261117-mermaid-orthogonal-compact">
+  <script defer src="../../assets/vendor/mermaid/mermaid.tiny.js?v=12.3.0"></script>
+  <script defer src="../../assets/js/mermaid-diagrams.js?v=20261117-mermaid-orthogonal-compact"></script>
+  <!-- machine-readable-metadata:start -->
+  <link rel="canonical" href="https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-interconnects-llm-inference-training.html">
+  <link rel="alternate" type="application/json" href="../../site_manifest.json" title="사이트 문서 색인">
+  <link rel="alternate" type="application/json" href="../../knowledge_manifest.json" title="기술 위키 문서 색인">
+  <link rel="alternate" type="application/json" href="../../concept_graph.json" title="지식 개념 그래프">
+  <link rel="alternate" type="text/plain" href="../../llms.txt" title="LLM용 사이트 안내">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="GPU 16개를 어떻게 연결할까? PCIe·NVLink·InfiniBand와 LLM 추론·학습">
+  <meta property="og:description" content="PCIe·NVLink·InfiniBand의 연결 범위와 대역폭 비교, TP·PP·Prefill/Decode 및 분산 학습의 메모리·통신 비용을 설명한다.">
+  <meta property="og:url" content="https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-interconnects-llm-inference-training.html">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-interconnects-llm-inference-training.html#page","url":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-interconnects-llm-inference-training.html","name":"GPU 16개를 어떻게 연결할까? PCIe·NVLink·InfiniBand와 LLM 추론·학습","description":"PCIe·NVLink·InfiniBand의 연결 범위와 대역폭 비교, TP·PP·Prefill/Decode 및 분산 학습의 메모리·통신 비용을 설명한다.","inLanguage":"ko","isPartOf":{"@id":"https://muscleleg.github.io/jaejun-wiki/#website"},"mainEntityOfPage":{"@id":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-interconnects-llm-inference-training.html"},"headline":"GPU 16개를 어떻게 연결할까? PCIe·NVLink·InfiniBand와 LLM 추론·학습"},{"@type":"WebSite","@id":"https://muscleleg.github.io/jaejun-wiki/#website","url":"https://muscleleg.github.io/jaejun-wiki/","name":"공부의 흐름을 기록하는 기술 위키","inLanguage":"ko"},{"@type":"BreadcrumbList","@id":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-interconnects-llm-inference-training.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://muscleleg.github.io/jaejun-wiki/"},{"@type":"ListItem","position":2,"name":"기술 위키","item":"https://muscleleg.github.io/jaejun-wiki/wiki.html"},{"@type":"ListItem","position":3,"name":"Cloud·Infrastructure","item":"https://muscleleg.github.io/jaejun-wiki/wiki.html#wiki-category-infrastructure"},{"@type":"ListItem","position":4,"name":"GPU 16개를 어떻게 연결할까? PCIe·NVLink·InfiniBand와 LLM 추론·학습"}]}]}
+  </script>
+  <!-- machine-readable-metadata:end -->
+  <link rel="stylesheet" href="../../assets/css/navigation.css?v=20260903-static-shell-1">
+</head>
+<body class="wiki-reference markdown-document site-breadcrumb-shell">
+<!-- static-shell:breadcrumb:start -->
+<nav class="site-breadcrumb" aria-label="문서 경로"><a href="../../index.html">⌂ 홈</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki.html">기술 위키</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki.html#wiki-category-infrastructure">Cloud·Infrastructure</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><span aria-current="page">GPU 16개를 어떻게 연결할까? PCIe·NVLink·InfiniBand와 LLM 추론·학습</span></nav>
+<!-- static-shell:breadcrumb:end -->
+
+  <main class="wrap">
+    <header id="overview" class="hero site-page-header">
+      <h1>GPU 16개를 어떻게 연결할까? PCIe·NVLink·InfiniBand와 LLM 추론·학습</h1>
+      <p class="lead">PCIe·NVLink·InfiniBand의 연결 범위와 대역폭 비교, TP·PP·Prefill/Decode 및 분산 학습의 메모리·통신 비용을 설명한다.</p>
+    </header>
+    <div class="markdown-document-meta">
+      
+      <div class="markdown-actions"><a href="../../wiki.html">← 기술 위키</a></div>
+    </div>
+    <div class="markdown-layout">
+      <nav class="markdown-toc" aria-label="문서 목차">
+        <p>문서 목차</p>
+        <a href="#section-1-pcie-nvlink-infiniband">1. PCIe·NVLink·InfiniBand는 각각 무엇을 연결할까?</a>
+        <a href="#section-2-pcie-18">2. PCIe는 얼마나 느리고, ‘18배’는 어디서 나올까?</a>
+        <a href="#section-3-gpu">3. GPU는 무엇을 기다리는 걸까?</a>
+        <a href="#section-4-tensor-parallelism-gpu">4. Tensor Parallelism은 한 층의 계산을 여러 GPU가 나눠 한다</a>
+        <a href="#section-5-pipeline-parallelism">5. Pipeline Parallelism은 모델의 층을 구간별로 나눈다</a>
+        <a href="#section-6-pp">6. ‘프롬프트 읽기’와 ‘답변 쓰기’를 나누는 방법은 PP와 다르다</a>
+        <a href="#section-7">7. ‘이 모델이 서버 한 대에 들어간다’는 말에는 저장 정밀도가 필요하다</a>
+        <a href="#section-8">8. 학습에서는 역전파와 가중치 갱신이 추가된다</a>
+        <a href="#section-9">9. 학습을 어떻게 나누느냐에 따라 주고받는 데이터가 달라진다</a>
+        <a href="#section-10-gpu-4-4">10. 같은 서버의 GPU 4개도 정확히 4배 빨라지지는 않을 수 있다</a>
+        <a href="#section-11">11. 추론과 학습 모두 통신하는 데이터와 연결 범위를 함께 본다</a>
+      </nav>
+      <article class="markdown-content">
+        <div class="markdown-lead"><p><strong>PCIe는 GPU 전용 연결인 NVLink와 비교하면 대역폭이 작다. InfiniBand는 서버 사이를 연결하는 네트워크 기술이고, InfiniBand 스위치는 그 네트워크를 구성하는 장비다.</strong></p>
+<p>AI 모델을 여러 GPU에서 실행할 때는 GPU의 계산 속도와 함께 <strong>어느 GPU끼리, 어떤 데이터를, 얼마나 자주 주고받는지</strong>를 봐야 한다. 계산을 빨리 끝내도 다음 계산에 필요한 데이터가 도착하지 않으면 GPU가 기다리기 때문이다.</p>
+<p>이 문제는 모델로 답변을 생성하는 추론과 모델의 가중치를 바꾸는 학습 모두에 적용된다. 다만 두 작업은 필요한 메모리와 GPU 사이에서 주고받는 데이터가 다르다.</p>
+<p>“InfiniBand는 NVLink보다 18배 느리다”, “서버 간 Tensor Parallelism은 절대 사용하면 안 된다” 같은 설명도 연결 구조와 비교 기준, 성능 목표를 함께 살펴봐야 정확히 이해할 수 있다.</p>
+</div>
+        <section id="section-1-pcie-nvlink-infiniband" class="markdown-section">
+<h2>1. PCIe·NVLink·InfiniBand는 각각 무엇을 연결할까?</h2>
+<p>먼저 <strong>노드(node)는 여기서 서버 한 대</strong>, <strong>클러스터(cluster)는 함께 작업하는 서버들의 묶음</strong>을 뜻한다.</p>
+<p>GPU 8개를 장착한 서버 두 대가 있다고 하자. 여기서는 각 서버의 GPU 8개가 NVLink·NVSwitch로 연결되고, 서버 사이는 InfiniBand로 연결된 구성을 가정한다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>연결 기술</th>
+<th>주로 연결하는 대상</th>
+<th>맡는 역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>PCIe</strong></td>
+<td>서버 안의 CPU, GPU, 네트워크 어댑터, SSD 등</td>
+<td>여러 종류의 장치를 연결하는 범용 통로</td>
+</tr>
+<tr>
+<td><strong>NVLink</strong></td>
+<td>GPU와 GPU</td>
+<td>GPU 사이에서 많은 데이터를 빠르게 교환</td>
+</tr>
+<tr>
+<td><strong>InfiniBand</strong></td>
+<td>서로 다른 서버의 네트워크 어댑터</td>
+<td>서버들을 고속 네트워크로 연결</td>
+</tr>
+</tbody></table>
+</div>
+<p>아래 그림은 GPU와 네트워크 어댑터의 관계를 단순화한 것이다. 실제 서버에는 여러 PCIe 연결과 네트워크 포트가 있다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    subgraph A[&quot;서버 A&quot;]
+        GA[&quot;GPU 8개&lt;br/&gt;NVLink·NVSwitch로 서로 연결&quot;]
+        NA[&quot;InfiniBand 어댑터&quot;]
+        GA &lt;--&gt;|PCIe| NA
+    end
+
+    S[&quot;InfiniBand 스위치&quot;]
+
+    subgraph B[&quot;서버 B&quot;]
+        NB[&quot;InfiniBand 어댑터&quot;]
+        GB[&quot;GPU 8개&lt;br/&gt;NVLink·NVSwitch로 서로 연결&quot;]
+        NB &lt;--&gt;|PCIe| GB
+    end
+
+    NA &lt;--&gt;|InfiniBand 케이블| S
+    S &lt;--&gt;|InfiniBand 케이블| NB
+</code></pre>
+  </details>
+</figure>
+<p><strong>NVLink와 NVSwitch의 관계</strong>도 구분하면 쉽다. NVLink는 GPU를 연결하는 기술이고, NVSwitch는 여러 GPU의 NVLink 통신을 중계하는 스위치다.</p>
+<p>InfiniBand 역시 서버에 장착하는 어댑터, 케이블, 스위치로 네트워크를 구성한다. InfiniBand 어댑터는 <strong>HCA(Host Channel Adapter)</strong>라고도 부른다. <a href="https://www.nvidia.com/en-us/networking/products/infiniband/" rel="noopener noreferrer">NVIDIA InfiniBand 소개</a></p>
+<p>여기서 PCIe가 사라지는 것은 아니다. 서버 밖으로 데이터를 보낼 때도 GPU와 네트워크 어댑터 사이에서는 PCIe를 사용할 수 있다. 지원되는 구성에서 <strong>GPUDirect RDMA</strong>를 사용하면 데이터를 CPU 메모리에 복사하는 과정을 줄이고, 네트워크 어댑터가 GPU 메모리와 직접 데이터를 교환할 수 있다. <a href="https://docs.nvidia.com/cuda/gpudirect-rdma/" rel="noopener noreferrer">NVIDIA GPUDirect RDMA 문서</a></p>
+<p>CPU와 PCIe 스위치도 서로 다른 구성 요소다. PCIe 스위치는 연결된 장치 사이의 데이터 전달을 중계하며, PCIe 통신이 항상 CPU 코어의 데이터 복사를 거치는 것은 아니다.</p>
+
+</section>
+<section id="section-2-pcie-18" class="markdown-section">
+<h2>2. PCIe는 얼마나 느리고, ‘18배’는 어디서 나올까?</h2>
+<p>속도를 비교하기 전에 단위를 맞춰야 한다.</p>
+<ul>
+<li><strong>GB/s</strong>: 초당 몇 기가바이트를 전송하는가</li>
+<li><strong>Gb/s 또는 Gbit/s</strong>: 초당 몇 기가비트를 전송하는가</li>
+<li><strong>1바이트 = 8비트</strong>이므로, <code>400 Gb/s ÷ 8 = 50 GB/s</code>다.</li>
+</ul>
+<p>또한 송신과 수신을 더한 <strong>양방향 합계</strong>인지, <strong>한 방향 전송량</strong>인지도 맞춰야 한다.</p>
+<p>다음 표는 한 방향 기준으로 맞춘 이론적 대역폭 비교다. 실제 데이터 전송 속도는 프로토콜 오버헤드와 하드웨어 구성 등에 따라 낮아진다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>연결 예시</th>
+<th align="right">한 방향 대역폭</th>
+<th>숫자의 기준</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>PCIe 5.0 ×16</td>
+<td align="right">약 <strong>64 GB/s</strong></td>
+<td>PCIe ×16 연결 하나</td>
+</tr>
+<tr>
+<td>NVLink 5</td>
+<td align="right">약 <strong>900 GB/s</strong></td>
+<td>GPU 하나에 연결된 여러 NVLink의 합계</td>
+</tr>
+<tr>
+<td>InfiniBand 400 Gb/s</td>
+<td align="right"><strong>50 GB/s</strong></td>
+<td>네트워크 포트 하나</td>
+</tr>
+<tr>
+<td>InfiniBand 800 Gb/s</td>
+<td align="right"><strong>100 GB/s</strong></td>
+<td>네트워크 포트 하나</td>
+</tr>
+</tbody></table>
+</div>
+<p>PCI-SIG는 PCIe 5.0 ×16의 양방향 합계를 최대 약 128 GB/s로 안내한다. NVIDIA는 NVLink 5의 GPU당 양방향 대역폭을 1,800 GB/s로 안내한다. 위 표는 이를 한 방향으로 환산한 것이다. PCIe 수치는 비교하기 쉽게 반올림했다. <a href="https://pcisig.com/developer/education/pcie-compliance-updates-16" rel="noopener noreferrer">PCI-SIG 자료</a>, <a href="https://www.nvidia.com/en-us/data-center/nvlink/" rel="noopener noreferrer">NVIDIA NVLink 사양</a></p>
+<p>NVLink의 900 GB/s와 InfiniBand의 50 GB/s를 비교하면 다음과 같다.</p>
+<pre><code class="language-text">NVLink GPU당 한 방향 합계 ÷ InfiniBand 포트 하나
+
+900 GB/s ÷ 50 GB/s = 18
+</code></pre>
+<p><strong>18이라는 숫자는 나오지만, GPU의 여러 연결을 합한 값과 네트워크 포트 하나를 비교한 결과다.</strong></p>
+<p>서버에 400 Gb/s 포트가 8개 있다면, 서버 전체의 한 방향 대역폭 합계는 이론적으로 다음과 같다.</p>
+<pre><code class="language-text">50 GB/s × 8포트 = 400 GB/s
+</code></pre>
+<p>다만 GPU 간 통신 하나가 이 전체 대역폭을 사용할 수 있는지는 연결 구조와 통신 방식에 달려 있다.</p>
+<p>NVIDIA DGX B300의 공식 사양은 클러스터 네트워크용으로 최대 800 Gb/s를 지원하는 ConnectX-8 어댑터 8개를 제시한다. 따라서 B300 서버에 400 Gb/s 포트 하나의 수치를 그대로 적용해서 성능을 판단할 수는 없다. <a href="https://www.nvidia.com/en-us/data-center/dgx-b300/" rel="noopener noreferrer">NVIDIA DGX B300 사양</a></p>
+<p>PCIe가 NVLink보다 대역폭이 작은 것은 맞다. 하지만 이 표만으로 AI 실행이 몇 배 느려진다고 계산할 수는 없다. 실제 성능은 그 통로로 보내야 하는 데이터의 양과 전송 횟수에 달려 있다.</p>
+
+</section>
+<section id="section-3-gpu" class="markdown-section">
+<h2>3. GPU는 무엇을 기다리는 걸까?</h2>
+<p>LLM은 입력을 여러 <strong>층(layer)</strong>에 순서대로 통과시키며 계산한다. 각 층에는 모델이 학습한 숫자인 <strong>가중치</strong>가 있고, 계산 결과는 다음 층의 입력으로 넘어간다.</p>
+<p>모델을 여러 GPU에 나누면 한 GPU가 계산한 결과를 다른 GPU가 필요로 하는 순간이 생긴다.</p>
+<pre><code class="language-text">GPU A가 자기 몫을 계산
+        ↓
+GPU B의 결과도 필요함
+        ↓
+데이터가 도착할 때까지 대기
+        ↓
+결과를 합쳐 다음 계산 진행
+</code></pre>
+<p>이 대기가 반복되면 GPU의 계산 성능을 충분히 활용하기 어렵다.</p>
+<p>다만 병목이 항상 GPU 간 통신에 있는 것은 아니다. GPU의 연산량이나 GPU 메모리에서 데이터를 읽는 속도가 제한 요인이 될 수도 있다. 특히 답변을 토큰 단위로 생성하는 작업은 GPU 메모리 대역폭의 영향을 크게 받는 경우가 있다. <a href="https://mast.stanford.edu/pubs/boost/paper.pdf" rel="noopener noreferrer">LLM 추론 메모리 연구</a></p>
+<p>따라서 “GPU보다 통신이 중요하다”는 주장은 <strong>통신 대기가 큰 구성에서 특히 중요한 설명</strong>으로 읽는 것이 정확하다.</p>
+
+</section>
+<section id="section-4-tensor-parallelism-gpu" class="markdown-section">
+<h2>4. Tensor Parallelism은 한 층의 계산을 여러 GPU가 나눠 한다</h2>
+<p><strong>Tensor Parallelism, 줄여서 TP는 한 층 안의 큰 배열 연산을 여러 GPU에 나누는 방법</strong>이다. 여기서 텐서(tensor)는 계산에 사용하는 숫자들의 배열을 뜻한다.</p>
+<p>예를 들어 다음 계산을 GPU 두 개가 나눠 한다고 가정하자. 숫자는 원리를 설명하기 위해 정한 값이다.</p>
+<pre><code class="language-text">한 층에서 필요한 계산:
+
+y = 2×5 + 3×7
+</code></pre>
+<p>GPU 0은 앞부분을, GPU 1은 뒷부분을 계산한다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    A[&quot;GPU 0&lt;br/&gt;2 × 5 = 10&quot;] --&gt; C[&quot;결과 합산·공유&lt;br/&gt;10 + 21 = 31&quot;]
+    B[&quot;GPU 1&lt;br/&gt;3 × 7 = 21&quot;] --&gt; C
+    C --&gt; D[&quot;다음 층의 입력&lt;br/&gt;y = 31&quot;]
+</code></pre>
+  </details>
+</figure>
+<p>각 GPU가 자기 계산을 끝내도 전체 결과 <code>31</code>을 만들려면 두 결과를 모아야 한다.</p>
+<p>실제 TP에서는 큰 행렬을 분할하고, 필요한 지점에서 <strong>All-Reduce</strong> 같은 집단 통신으로 결과를 합치거나 공유한다. 위 그림은 합산이 필요한 형태를 작은 계산으로 단순화한 것이다. <a href="https://developer.nvidia.com/blog/boosting-llama-3-1-405b-throughput-by-another-1-5x-on-nvidia-h200-tensor-core-gpus-and-nvlink-switch/" rel="noopener noreferrer">NVIDIA의 TP·PP 설명</a></p>
+<p>이 방식을 GPU 16개로 확장한 것이 <code>TP=16</code>이다.</p>
+<p>서버마다 GPU가 8개라면 하나의 TP 그룹이 두 서버에 걸친다. 그러면 모델의 여러 층에서 결과를 교환할 때 InfiniBand를 사용하게 된다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>구성</th>
+<th>결과를 자주 교환하는 GPU들의 범위</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>서버 한 대 안의 <code>TP=8</code></td>
+<td>NVLink로 연결된 GPU 8개</td>
+</tr>
+<tr>
+<td>서버 두 대에 걸친 <code>TP=16</code></td>
+<td>서버 경계를 넘는 GPU 16개</td>
+</tr>
+</tbody></table>
+</div>
+<p>문제는 <strong>큰 데이터를 보내는 것뿐 아니라, 다음 계산 전에 통신이 끝나기를 기다리는 일이 자주 발생한다는 점</strong>이다. 정확한 통신 횟수와 데이터량은 모델 구조와 구현에 따라 달라진다.</p>
+<p>그렇다고 서버 간 TP가 금지된 방식은 아니다. vLLM도 InfiniBand와 GPUDirect RDMA를 사용하는 서버 간 TP를 지원하고 안내한다. 요청 하나를 얼마나 빨리 처리할지에 해당하는 지연시간, 일정 시간에 처리하는 전체 작업량, 네트워크 성능에 따라 선택이 달라진다. <a href="https://docs.vllm.ai/en/stable/serving/parallelism_scaling/" rel="noopener noreferrer">vLLM 분산 추론 문서</a></p>
+
+</section>
+<section id="section-5-pipeline-parallelism" class="markdown-section">
+<h2>5. Pipeline Parallelism은 모델의 층을 구간별로 나눈다</h2>
+<p><strong>Pipeline Parallelism, 줄여서 PP는 모델의 연속된 층들을 여러 구간으로 나누는 방법</strong>이다.</p>
+<p>설명을 위해 전체 모델이 80개 층으로 구성됐다고 가정하자. 이 80개는 특정 모델의 실제 사양이 아닌 예시다.</p>
+<p>서버 두 대에 다음처럼 배치할 수 있다.</p>
+<ul>
+<li>서버 A: 1~40층 담당</li>
+<li>서버 B: 41~80층 담당</li>
+<li>각 서버 안에서는 GPU 8개가 TP로 해당 구간의 계산을 분담</li>
+</ul>
+<p>이 구성이 <code>TP=8, PP=2</code>다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    I[&quot;입력&quot;] --&gt; A
+
+    subgraph SA[&quot;서버 A · GPU 8개 · TP=8&quot;]
+        A[&quot;1~40층 계산&lt;br/&gt;내부 결과 교환: NVLink&quot;]
+    end
+
+    subgraph SB[&quot;서버 B · GPU 8개 · TP=8&quot;]
+        B[&quot;41~80층 계산&lt;br/&gt;내부 결과 교환: NVLink&quot;]
+    end
+
+    A --&gt;|&quot;InfiniBand&lt;br/&gt;40층의 출력 전달&quot;| B
+    B --&gt; O[&quot;다음 토큰 예측&quot;]
+</code></pre>
+  </details>
+</figure>
+<p>서버 A가 40층까지 계산한 결과는 서버 B의 41층 입력으로 들어간다. 이 중간 계산 결과를 <strong>활성값(activation)</strong>이라고 부른다.</p>
+<p>이 배치에서는 각 구간 안의 잦은 TP 통신을 NVLink에서 처리하고, 서버 사이에서는 구간 경계의 활성값을 전달한다. vLLM도 서버당 GPU가 8개인 두 노드의 구성 예시로 <code>TP=8, PP=2</code>를 안내한다. <a href="https://docs.vllm.ai/en/stable/serving/parallelism_scaling/" rel="noopener noreferrer">vLLM 병렬화 안내</a></p>
+<p>여기서 “서버 사이에 작은 값만 한 번 보낸다”고 이해하면 범위를 놓치기 쉽다.</p>
+<p><strong>새 토큰을 생성할 때도 두 구간의 계산을 다시 거친다.</strong> 긴 프롬프트나 여러 요청을 함께 처리하면 경계에서 전달하는 활성값도 커진다. 또한 서버 B가 서버 A의 결과를 기다리는 등 파이프라인의 빈 시간이 발생할 수 있다.</p>
+<p>따라서 PP는 서버 간 통신 부담을 줄이는 유력한 선택이지만, 항상 TP보다 빠른 구성은 아니다.</p>
+
+</section>
+<section id="section-6-pp" class="markdown-section">
+<h2>6. ‘프롬프트 읽기’와 ‘답변 쓰기’를 나누는 방법은 PP와 다르다</h2>
+<p>모델이 서버 한 대에 들어간다면, 한 서버는 프롬프트 처리를 맡고 다른 서버는 답변 생성을 맡도록 구성할 수도 있다.</p>
+<p>이것은 <strong>Prefill/Decode 분리</strong>다.</p>
+<ul>
+<li><strong>Prefill</strong>: 입력 프롬프트를 처리하고, 이후 생성에서 재사용할 계산 결과를 만든다.</li>
+<li><strong>Decode</strong>: 앞선 문맥의 계산 결과를 참고하면서 새 토큰을 순차적으로 생성한다.</li>
+</ul>
+<p>이때 재사용하는 대표적인 데이터가 <strong>KV 캐시</strong>다. 모델의 어텐션 계산에서 사용하는 Key와 Value를 저장해 둔 것으로, 이미 처리한 문맥의 계산을 반복하는 부담을 줄인다.</p>
+<p>같은 80층 예시를 이어가면 다음처럼 배치한다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    Q[&quot;프롬프트&lt;br/&gt;대한민국의 수도는?&quot;] --&gt; P
+
+    subgraph SA[&quot;서버 A · GPU 8개&quot;]
+        P[&quot;전체 1~80층 보유&lt;br/&gt;Prefill 수행&quot;]
+    end
+
+    subgraph SB[&quot;서버 B · GPU 8개&quot;]
+        D[&quot;전체 1~80층 보유&lt;br/&gt;Decode 수행&quot;]
+    end
+
+    P --&gt;|&quot;InfiniBand&lt;br/&gt;KV 캐시 전달&quot;| D
+    D --&gt; R[&quot;답변 생성&lt;br/&gt;서울입니다.&quot;]
+</code></pre>
+  </details>
+</figure>
+<p><strong>PP에서는 모델의 층을 나누지만, Prefill/Decode 분리에서는 일반적으로 각 서버가 전체 모델 가중치를 보유하고 서로 다른 처리 단계를 맡는다.</strong></p>
+<p>따라서 두 서버에 모델의 앞 절반과 뒤 절반을 저장하는 방식과 메모리 사용 방식부터 다르다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>서버 A</th>
+<th>서버 B</th>
+<th>서버 사이에 전달하는 주요 데이터</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>TP=8, PP=2</code></td>
+<td>1~40층</td>
+<td>41~80층</td>
+<td>구간 경계의 활성값</td>
+</tr>
+<tr>
+<td>Prefill/Decode 분리</td>
+<td>전체 1~80층</td>
+<td>전체 1~80층</td>
+<td>프롬프트 처리로 만든 KV 캐시</td>
+</tr>
+</tbody></table>
+</div>
+<p>Prefill/Decode 분리는 긴 프롬프트를 처리하는 작업이 진행 중인 답변 생성을 방해하는 상황을 줄이고, 첫 응답 시간과 토큰 사이의 지연을 따로 조정하는 데 도움이 된다. 하지만 KV 캐시를 옮기는 비용이 들며, 이 분리만으로 처리량 증가가 보장되지는 않는다. <a href="https://docs.vllm.ai/en/stable/features/disagg_prefill/" rel="noopener noreferrer">vLLM Prefill/Decode 분리 문서</a></p>
+<p>모델이 한 서버에 들어간다면 <strong>두 서버가 각각 독립적인 요청을 처리하는 복제 구성</strong>도 비교 대상이다. 프롬프트 길이와 동시 요청 수에 따라 적합한 배치가 달라진다.</p>
+
+</section>
+<section id="section-7" class="markdown-section">
+<h2>7. ‘이 모델이 서버 한 대에 들어간다’는 말에는 저장 정밀도가 필요하다</h2>
+<p>모델을 한 서버에 넣을 수 있는지 판단하려면 모델 이름이나 파라미터 개수뿐 아니라 <strong>가중치를 숫자 하나당 몇 비트로 저장하는지</strong>도 알아야 한다.</p>
+<p><strong>2.8T, 즉 2.8조 개의 파라미터</strong>를 가진 모델을 예시로 사용하자. 가중치 저장 공간만 단순 계산하면 다음과 같다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>가중치 하나의 저장 크기</th>
+<th>계산</th>
+<th align="right">가중치 용량</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>16비트 = 2바이트</td>
+<td>2.8조 × 2바이트</td>
+<td align="right">약 <strong>5.6 TB</strong></td>
+</tr>
+<tr>
+<td>8비트 = 1바이트</td>
+<td>2.8조 × 1바이트</td>
+<td align="right">약 <strong>2.8 TB</strong></td>
+</tr>
+<tr>
+<td>4비트 = 0.5바이트</td>
+<td>2.8조 × 0.5바이트</td>
+<td align="right">약 <strong>1.4 TB</strong></td>
+</tr>
+</tbody></table>
+</div>
+<p>이는 모든 가중치를 해당 비트 수로 저장한다고 가정한 계산이다. 실제 추론에는 양자화 부가 정보, KV 캐시, 연산 중 임시 공간도 필요하다.</p>
+<p>NVIDIA가 안내하는 DGX B300 한 대의 총 GPU 메모리는 2.1 TB다. 두 대면 표기상 4.2 TB지만, 그 공간 전체를 가중치에 사용할 수 있는 것은 아니다. <a href="https://www.nvidia.com/en-us/data-center/dgx-b300/" rel="noopener noreferrer">NVIDIA DGX B300 사양</a></p>
+<p>따라서 “2.8조 파라미터이니 두 서버에 들어간다”는 설명에는 정밀도 조건이 빠져 있다. 위 계산에서 16비트 가중치는 두 서버의 총 메모리보다 크고, 8비트 가중치는 두 서버에 나눠 저장할 여지가 생긴다.</p>
+<p>그리고 <strong>이 계산은 추론을 위한 가중치 저장 공간을 판단하는 출발점</strong>이다. 같은 모델을 학습하려면 추가로 보관해야 하는 데이터까지 계산해야 한다.</p>
+
+</section>
+<section id="section-8" class="markdown-section">
+<h2>8. 학습에서는 역전파와 가중치 갱신이 추가된다</h2>
+<p>추론은 모델의 가중치를 사용해 출력을 만드는 과정이다. 학습에서는 그 출력과 정답의 차이를 계산하고, <strong>그 차이를 줄이도록 가중치를 바꾸는 과정</strong>이 추가된다.</p>
+<p>학습의 기본 흐름은 다음과 같다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    I[&quot;입력 데이터&quot;] --&gt; F[&quot;정방향 계산&lt;br/&gt;모델의 예측 생성&quot;]
+    F --&gt; L[&quot;손실 계산&lt;br/&gt;예측과 정답의 차이&quot;]
+    L --&gt; B[&quot;역전파&lt;br/&gt;가중치별 기울기 계산&quot;]
+    B --&gt; U[&quot;옵티마이저&lt;br/&gt;기울기를 사용해 가중치 갱신&quot;]
+    U --&gt; N[&quot;갱신한 모델로&lt;br/&gt;다음 입력 처리&quot;]
+</code></pre>
+  </details>
+</figure>
+<p><strong>기울기(gradient)</strong>는 가중치를 조금 바꿨을 때 손실이 어느 방향으로 얼마나 변하는지 나타내는 값이다. <strong>옵티마이저(optimizer)</strong>는 이 기울기를 사용해 가중치를 갱신하는 알고리즘이다.</p>
+<p>여러 GPU가 모델이나 데이터를 나눠 맡았다면, 이 추가 과정에서도 GPU 사이에 필요한 값을 전달해야 한다. 따라서 추론에서 살펴본 연결 구조는 학습 성능에도 영향을 준다.</p>
+<h3>가중치가 메모리에 들어간다고 학습까지 가능한 것은 아니다</h3>
+<p>앞의 2.8조 파라미터 예시는 가중치 저장 공간만 계산했다. 학습에서는 가중치 외에도 다음 데이터를 저장해야 한다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>저장 대상</th>
+<th>필요한 이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>가중치</strong></td>
+<td>모델의 예측을 계산하고 갱신하기 위해</td>
+</tr>
+<tr>
+<td><strong>기울기</strong></td>
+<td>각 가중치를 어떻게 바꿀지 계산하기 위해</td>
+</tr>
+<tr>
+<td><strong>옵티마이저 상태</strong></td>
+<td>과거 기울기 등의 정보를 다음 갱신에 활용하기 위해</td>
+</tr>
+<tr>
+<td><strong>활성값</strong></td>
+<td>정방향에서 계산한 중간값을 역전파에 사용하기 위해</td>
+</tr>
+<tr>
+<td><strong>임시 공간·통신 버퍼</strong></td>
+<td>연산과 GPU 간 데이터 교환을 수행하기 위해</td>
+</tr>
+</tbody></table>
+</div>
+<p>추가 저장 공간의 크기를 보기 위해, 더 작은 <strong>10억 파라미터 모델 전체를 Adam으로 학습하는 경우</strong>를 가정하자. 가중치·기울기·Adam의 두 상태를 모두 32비트, 즉 숫자 하나당 4바이트로 저장한다고 정한다.</p>
+<p>Adam은 과거 기울기와 기울기 제곱을 각각 누적한 상태를 사용한다. <a href="https://docs.pytorch.org/docs/2.15/generated/torch.optim.Adam.html" rel="noopener noreferrer">PyTorch Adam 설명</a></p>
+<pre><code class="language-text">가중치             10억 × 4바이트 = 4 GB
+기울기             10억 × 4바이트 = 4 GB
+Adam의 첫 번째 상태 10억 × 4바이트 = 4 GB
+Adam의 두 번째 상태 10억 × 4바이트 = 4 GB
+
+합계 = 4 + 4 + 4 + 4 = 16 GB
+</code></pre>
+<p>이 가정에서는 <strong>가중치가 4 GB인 모델도 위 네 항목에만 16 GB가 필요하다.</strong> 활성값과 임시 공간은 아직 포함하지 않았다.</p>
+<p>실제 사용량은 정밀도, 옵티마이저, 학습 대상 범위, 병렬화 방식에 따라 달라진다. 일부 가중치만 학습하는 LoRA 같은 방법도 전체 가중치를 갱신하는 학습과 필요한 공간이 다르다.</p>
+
+</section>
+<section id="section-9" class="markdown-section">
+<h2>9. 학습을 어떻게 나누느냐에 따라 주고받는 데이터가 달라진다</h2>
+<p>여러 GPU로 학습하는 방법에는 모델의 계산을 나누는 방식, 입력 데이터를 나누는 방식, 학습 상태의 저장을 나누는 방식이 있다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>학습 방식</th>
+<th>GPU에 나누는 대상</th>
+<th>GPU 사이에 전달하는 주요 데이터</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Tensor Parallelism, TP</strong></td>
+<td>한 층 안의 큰 배열 연산</td>
+<td>정방향·역방향 계산에 필요한 중간 결과</td>
+</tr>
+<tr>
+<td><strong>Pipeline Parallelism, PP</strong></td>
+<td>모델의 연속된 층 구간</td>
+<td>정방향의 활성값, 역방향의 기울기</td>
+</tr>
+<tr>
+<td><strong>데이터 병렬</strong></td>
+<td>서로 다른 학습 입력</td>
+<td>모델 갱신에 사용할 기울기</td>
+</tr>
+<tr>
+<td><strong>학습 상태 분할</strong></td>
+<td>가중치·기울기·옵티마이저 상태</td>
+<td>계산에 필요한 가중치와 기울기</td>
+</tr>
+<tr>
+<td><strong>Expert Parallelism, EP</strong></td>
+<td>MoE 모델의 전문가 네트워크</td>
+<td>전문가에게 보내는 입력과 계산 결과, 역전파 관련 값</td>
+</tr>
+</tbody></table>
+</div>
+<p>TP·PP·EP는 학습에서도 함께 조합할 수 있다. 어떤 통신을 어느 연결에 배치할지는 각 방식의 통신 빈도와 데이터량을 보고 정한다. <a href="https://docs.nvidia.com/nemo/megatron-bridge/latest/parallelisms.html" rel="noopener noreferrer">NVIDIA 학습 병렬화 안내</a></p>
+<h3>PP 학습에서는 구간 경계로 기울기도 돌아온다</h3>
+<p>앞의 80층 모델을 다시 사용하자.</p>
+<ul>
+<li>서버 A는 1~40층을 담당한다.</li>
+<li>서버 B는 41~80층을 담당한다.</li>
+<li>각 서버 내부에서는 GPU 8개가 TP로 계산을 분담한다.</li>
+</ul>
+<p>정방향에서는 서버 A가 40층의 출력인 활성값을 서버 B에 전달한다. 학습에서는 손실을 계산한 뒤, 역전파가 반대 방향으로 진행된다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    I[&quot;학습 입력&quot;] --&gt; A
+
+    subgraph SA[&quot;서버 A · GPU 8개&quot;]
+        A[&quot;1~40층&lt;br/&gt;정방향·역방향 계산&quot;]
+    end
+
+    subgraph SB[&quot;서버 B · GPU 8개&quot;]
+        B[&quot;41~80층&lt;br/&gt;정방향·역방향 계산&quot;]
+    end
+
+    A --&gt;|&quot;정방향 · InfiniBand&lt;br/&gt;40층의 활성값&quot;| B
+    B --&gt; L[&quot;예측과 정답으로&lt;br/&gt;손실 계산&quot;]
+    L --&gt;|&quot;역전파 시작&quot;| B
+    B --&gt;|&quot;역방향 · InfiniBand&lt;br/&gt;40층 출력에 대한 기울기&quot;| A
+</code></pre>
+  </details>
+</figure>
+<p>서버 B가 돌려주는 것은 <strong>40층의 출력이 손실에 미치는 영향을 나타내는 기울기</strong>다. 서버 A는 이 값과 자신이 보관한 중간값을 사용해 1~40층의 가중치 기울기를 계산한다.</p>
+<p>따라서 PP 학습의 서버 간 통신에는 정방향 전달과 역방향 전달이 모두 포함된다. 실제 구현은 배치를 작은 묶음으로 나누고 여러 묶음의 계산을 겹쳐 GPU의 대기를 줄인다.</p>
+<p>TP도 학습에서는 정방향 계산뿐 아니라 역방향 계산에 필요한 값들을 GPU 사이에 교환한다. 추론에서 중요한 빠른 GPU 연결이 학습에서도 중요한 이유다.</p>
+<h3>데이터 병렬은 전체 모델을 복제하고 서로 다른 입력을 처리한다</h3>
+<p>데이터 병렬에서는 각 GPU가 모델의 복제본을 가지고 서로 다른 입력으로 계산한다. 이후 기울기를 합산·정규화하고, 각 복제본을 같은 방향으로 갱신한다.</p>
+<p><strong>PyTorch DDP는 이 방식을 구현하는 대표적인 도구다.</strong> 역전파 중 준비된 기울기를 묶어서 동기화하고, 계산과 통신을 겹쳐 대기를 줄인다. <a href="https://docs.pytorch.org/docs/2.15/notes/ddp.html" rel="noopener noreferrer">PyTorch DDP 동작 설명</a></p>
+<p>이 구성에서는 GPU를 늘려도 각 GPU가 보유하는 모델 가중치가 자동으로 줄어들지는 않는다.</p>
+<h3>학습 상태를 나눠 저장하면 메모리는 줄지만 통신이 추가된다</h3>
+<p><strong>FSDP(Fully Sharded Data Parallel)</strong>는 학습 상태를 GPU들에 나눠 저장하는 방식이다. 계산할 때 필요한 가중치 조각들을 모으고, 역전파로 계산한 기울기를 다시 나눠 보관한다.</p>
+<p>GPU 하나가 계속 보유해야 하는 상태의 크기를 줄이는 대신, 필요한 시점에 데이터를 모으고 분배하는 통신이 발생한다. <a href="https://docs.pytorch.org/tutorials/intermediate/FSDP_tutorial.html" rel="noopener noreferrer">PyTorch FSDP 설명</a></p>
+<p>즉, 여러 GPU의 메모리를 활용하려면 <strong>무엇을 나눠 저장하고 언제 다시 모을지 정하는 실행 방식</strong>이 필요하다. GPU를 장착하는 것만으로 메모리 전체가 자동으로 하나의 저장 공간처럼 사용되는 것은 아니다.</p>
+<h3>Expert Parallelism은 입력을 담당 전문가에게 전달한다</h3>
+<p><strong>MoE(Mixture of Experts)</strong>는 여러 전문가 네트워크를 두고, 입력에 따라 일부 전문가를 선택해 계산하는 모델 구조다.</p>
+<p>EP는 이 전문가들을 여러 GPU에 나눠 배치한다. 선택된 전문가가 다른 GPU에 있으면 입력을 보내고 계산 결과를 돌려받아야 한다. 학습에서는 역전파에 필요한 값도 교환한다.</p>
+<p>따라서 EP에서도 전문가의 배치와 통신량이 중요하다. InfiniBand를 사용하더라도 입력을 여러 GPU로 보내고 결과를 모으는 비용은 발생한다.</p>
+
+</section>
+<section id="section-10-gpu-4-4" class="markdown-section">
+<h2>10. 같은 서버의 GPU 4개도 정확히 4배 빨라지지는 않을 수 있다</h2>
+<p>GPU를 늘리면 각 GPU가 맡는 계산은 줄일 수 있다. 하지만 데이터 전달, 동기화, 입력 준비처럼 GPU 수만큼 줄어들지 않는 작업도 있다.</p>
+<p>그 관계를 보기 위해 <strong>같은 학습 입력과 같은 업데이트 횟수를 처리하는 상황</strong>을 가정하자. 다음 시간은 실제 벤치마크 결과가 아닌 설명용 수치다.</p>
+<ul>
+<li>나눠 처리할 수 있는 계산: GPU 1개에서 <strong>96ms</strong></li>
+<li>GPU 수만큼 줄어들지 않는 공통 처리: <strong>4ms</strong></li>
+<li>계산과 겹쳐 처리하지 못하고 남는 통신·대기: GPU 4개에서 <strong>8ms</strong>, GPU 8개에서 <strong>12ms</strong></li>
+</ul>
+<p>계산 부분만 이상적으로 나눠진다고 가정하면 다음과 같다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>GPU 수</th>
+<th align="right">분담한 계산</th>
+<th align="right">공통 처리</th>
+<th align="right">남은 통신·대기</th>
+<th align="right">전체 시간</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1개</td>
+<td align="right">96ms</td>
+<td align="right">4ms</td>
+<td align="right">0ms</td>
+<td align="right"><strong>100ms</strong></td>
+</tr>
+<tr>
+<td>4개</td>
+<td align="right"><code>96 ÷ 4 = 24ms</code></td>
+<td align="right">4ms</td>
+<td align="right">8ms</td>
+<td align="right"><strong>36ms</strong></td>
+</tr>
+<tr>
+<td>8개</td>
+<td align="right"><code>96 ÷ 8 = 12ms</code></td>
+<td align="right">4ms</td>
+<td align="right">12ms</td>
+<td align="right"><strong>28ms</strong></td>
+</tr>
+</tbody></table>
+</div>
+<p>速도 향상은 GPU 1개의 시간을 비교 대상의 시간으로 나눠 구한다.</p>
+<pre><code class="language-text">GPU 4개: 100 ÷ 36 ≈ 2.78배
+GPU 8개: 100 ÷ 28 ≈ 3.57배
+</code></pre>
+<p>GPU를 4개에서 8개로 늘리면 계산 부분은 <code>24ms → 12ms</code>로 절반이 된다. 하지만 전체 시간은 <code>36ms → 28ms</code>로 줄어든다. 공통 처리와 통신·대기가 남아 있기 때문이다.</p>
+<p>이 예시에서 중요한 것은 배수가 아니라 <strong>줄어드는 시간과 남는 시간을 나눠 보는 방법</strong>이다. 실제 계산 시간도 배치 크기와 GPU 활용도에 따라 정확히 <code>1/N</code>로 줄어들지 않을 수 있다.</p>
+<h3>같은 서버 안에도 통신 비용이 있다</h3>
+<p>같은 서버의 GPU끼리도 데이터를 옮기는 경로가 필요하다.</p>
+<pre><code class="language-text">GPU A 메모리
+    → PCIe 또는 NVLink를 통한 전송
+    → GPU B 메모리
+</code></pre>
+<p>구성에 따라 CPU 메모리를 거치는 복사가 추가될 수도 있다. PCIe 스위치나 CPU 연결을 공유하면 여러 전송이 같은 경로를 사용하면서 영향을 주고받을 수도 있다.</p>
+<p>따라서 <strong>같은 서버라는 사실은 서버 간 네트워크를 사용하지 않는다는 뜻일 수 있지만, GPU 간 통신 비용이 사라진다는 뜻은 아니다.</strong> 실제 비용은 PCIe·NVLink 연결 구조와 학습 프로그램이 선택한 통신 경로를 함께 봐야 한다.</p>
+<p>반대로 PCIe를 사용한다는 이유만으로 확장 성능이 나쁘다고 단정할 수도 없다. 통신 사이에 충분한 계산이 있고 통신을 잘 겹쳐 처리하면 비용의 상당 부분을 숨길 수 있다. <a href="https://docs.nvidia.com/nemo/megatron-bridge/latest/training/communication-overlap.html" rel="noopener noreferrer">NVIDIA 계산·통신 중첩 설명</a></p>
+<h3>메모리 사용량과 데이터 이동 비용은 구분해야 한다</h3>
+<p>학습에서 “메모리 영향을 받는다”는 말에는 서로 다른 문제가 포함된다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>성능과 연결되는 방식</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>메모리 용량 부족</strong></td>
+<td>배치를 줄이거나, 중간값을 다시 계산하거나, 일부 상태를 CPU로 옮겨야 할 수 있음</td>
+</tr>
+<tr>
+<td><strong>GPU 메모리 대역폭</strong></td>
+<td>GPU 내부에서 가중치·기울기 등을 읽고 쓰는 속도를 제한함</td>
+</tr>
+<tr>
+<td><strong>GPU 간 전송·복사</strong></td>
+<td>다른 GPU의 데이터를 옮기거나 통신 버퍼를 준비하는 데 시간이 듦</td>
+</tr>
+</tbody></table>
+</div>
+<p>예를 들어 중간값을 저장하는 대신 역전파 때 다시 계산하면 메모리는 절약하지만 계산이 늘어난다. 일부 상태를 CPU 메모리에 보관하면 GPU 메모리를 절약하는 대신 PCIe를 통한 전송이 추가될 수 있다.</p>
+<p>따라서 <strong>메모리를 많이 쓴다는 사실만으로 GPU 수에 비례한 성능 향상이 나오지 않는 원인을 설명할 수는 없다.</strong> 어떤 공간이 부족했고, 어떤 복사나 재계산이 추가됐는지까지 연결해야 한다.</p>
+<h3>성능을 비교할 때는 전체 작업량을 맞춰야 한다</h3>
+<p>GPU 수를 비교할 때는 무엇을 고정했는지도 중요하다.</p>
+<p><strong>배치(batch)</strong>는 함께 처리하는 입력 묶음이다. 데이터 병렬에서 GPU당 배치가 8개라면 다음처럼 전체 배치가 달라진다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>비교 조건</th>
+<th align="right">GPU 1개</th>
+<th align="right">GPU 4개</th>
+<th>무엇을 비교하는가</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>전체 배치를 32개로 고정</td>
+<td align="right">GPU당 32개</td>
+<td align="right">GPU당 8개</td>
+<td>같은 입력 묶음을 얼마나 빨리 처리하는가</td>
+</tr>
+<tr>
+<td>GPU당 배치를 8개로 고정</td>
+<td align="right">전체 8개</td>
+<td align="right">전체 32개</td>
+<td>GPU를 늘려 전체 처리량을 얼마나 높이는가</td>
+</tr>
+</tbody></table>
+</div>
+<p>두 번째 경우는 한 번에 처리하는 입력 자체가 늘어난다. 따라서 한 단계의 실행 시간만 비교하면 성능 향상을 잘못 해석할 수 있다.</p>
+<p>학습에서는 초당 처리한 샘플·토큰 수, 같은 데이터량을 처리하는 시간, 목표 품질에 도달하는 시간처럼 목적에 맞는 기준을 함께 봐야 한다.</p>
+
+</section>
+<section id="section-11" class="markdown-section">
+<h2>11. 추론과 학습 모두 통신하는 데이터와 연결 범위를 함께 본다</h2>
+<p>추론과 학습은 같은 하드웨어를 사용하더라도 필요한 메모리와 주고받는 데이터가 다르다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>목적·조건</th>
+<th>검토할 배치</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>추론 모델이 GPU 한 개에 들어감</td>
+<td>단일 GPU 실행과 요청별 복제</td>
+</tr>
+<tr>
+<td>추론 모델이 GPU 한 개에는 크지만 서버 한 대에 들어감</td>
+<td>서버 내부 TP</td>
+</tr>
+<tr>
+<td>추론 모델이 서버 한 대에 들어가지 않음</td>
+<td>서버 내부 TP와 서버 간 PP 조합</td>
+</tr>
+<tr>
+<td>프롬프트 처리와 답변 생성의 간섭이 큼</td>
+<td>Prefill/Decode 분리</td>
+</tr>
+<tr>
+<td>학습 모델과 상태가 GPU 한 개에 들어감</td>
+<td>데이터 병렬과 기울기 동기화</td>
+</tr>
+<tr>
+<td>학습 모델·상태가 GPU 한 개에 들어가지 않음</td>
+<td>TP·PP·학습 상태 분할의 조합</td>
+</tr>
+<tr>
+<td>MoE 모델의 전문가들을 분산함</td>
+<td>EP의 입력·결과 전달과 역전파 통신</td>
+</tr>
+</tbody></table>
+</div>
+<p><strong>Prefill/Decode 분리는 추론의 처리 단계를 나누는 방식이다.</strong> 학습에 적용할 때는 역전파, 가중치 갱신, 학습 상태 저장까지 포함해 배치를 다시 판단해야 한다.</p>
+<p>NVLink 연결 범위도 반드시 서버 한 대와 일치하는 것은 아니다. NVL72처럼 여러 컴퓨트 트레이를 연결하는 시스템도 있다. <a href="https://docs.nvidia.com/dgx/dgxgb200-user-guide/networking.html" rel="noopener noreferrer">NVIDIA 랙 시스템 네트워크 문서</a></p>
+<p>설계할 때는 <strong>자주 데이터를 교환하는 GPU를 빠른 연결 안에 배치하고, 메모리를 절약하기 위해 추가한 통신·복사·재계산이 전체 실행 시간에 미치는 영향을 확인한다.</strong> GPU 수만으로 예상 속도를 정하기보다, 같은 작업량에서 계산 시간과 대기 시간이 각각 어떻게 바뀌는지 비교해야 한다.</p>
+
+</section>
+        
+      </article>
+    </div>
+  </main>
+  <a class="home-fab" href="../../index.html" aria-label="학습 홈으로 이동">⌂ 홈</a>
+  <!-- static-shell:global-navigation:start -->
+<nav class="global-learning-nav" data-project-root="../../" aria-label="공통 학습 문서 이동"><a href="../../index.html">홈</a><a href="../../projects.html">프로젝트</a><a href="../../blog.html">블로그</a><a href="../../wiki.html" aria-current="page">위키</a><a href="../../roadmap.html">로드맵</a><div class="global-learning-nav-record"><button type="button" class="global-learning-nav-record-trigger" aria-expanded="false" aria-controls="globalLearningRecordMenu" aria-haspopup="true" aria-label="기록 메뉴 열기">기록</button><div id="globalLearningRecordMenu" class="global-learning-nav-record-menu" hidden aria-label="학습 기록 이동"><a href="../../learning_history.html">학습 기록</a><a href="../../learning_backlog.html">학습 백로그</a></div></div></nav>
+<!-- static-shell:global-navigation:end -->
+  <script src="../../assets/js/global_nav.js?v=20260903-static-ui-1"></script>
+</body>
+</html>

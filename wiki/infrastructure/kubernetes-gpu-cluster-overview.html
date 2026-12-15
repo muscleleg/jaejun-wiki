@@ -1,0 +1,566 @@
+<!doctype html>
+<!-- Generated from content/wiki/infrastructure/kubernetes-gpu-cluster-overview.md. Do not edit directly. source-sha256:87cdbf14c4ccd3a55cb80670aa892f9bb2be476780180933b4883c0623ab201f -->
+<html lang="ko">
+<head>
+<!-- static-shell:styles:start -->
+  <link rel="stylesheet" href="../../assets/css/site-theme.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/site-breadcrumb.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/site-title.css?v=20261209-visual-reading-1">
+<!-- static-shell:styles:end -->
+  <!-- search-indexing:start -->
+  <meta name="robots" content="noindex">
+  <!-- search-indexing:end -->
+
+  <!-- google-tag:start -->
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-2ENL37HEDE"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-2ENL37HEDE');
+  </script>
+  <!-- google-tag:end -->
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GPU 자원 등록·Pod 배치·관측·DRA·KServe 복구·실행 그룹·Gateway와 Queue·Prefix 선택을 설명하고 상세 글을 읽는 순서로 연결합니다.">
+  <meta name="source-sha256" content="87cdbf14c4ccd3a55cb80670aa892f9bb2be476780180933b4883c0623ab201f">
+  <title>Kubernetes GPU 자원 할당부터 모델 서버 배포와 요청 전달까지</title>
+  <link rel="stylesheet" href="../../assets/css/wiki-reference.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/markdown-document.css?v=20261209-visual-reading-1">
+  <!-- machine-readable-metadata:start -->
+  <link rel="canonical" href="https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/kubernetes-gpu-cluster-overview.html">
+  <link rel="alternate" type="application/json" href="../../site_manifest.json" title="사이트 문서 색인">
+  <link rel="alternate" type="application/json" href="../../knowledge_manifest.json" title="기술 위키 문서 색인">
+  <link rel="alternate" type="application/json" href="../../concept_graph.json" title="지식 개념 그래프">
+  <link rel="alternate" type="text/plain" href="../../llms.txt" title="LLM용 사이트 안내">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="Kubernetes GPU 자원 할당부터 모델 서버 배포와 요청 전달까지">
+  <meta property="og:description" content="GPU 자원 등록·Pod 배치·관측·DRA·KServe 복구·실행 그룹·Gateway와 Queue·Prefix 선택을 설명하고 상세 글을 읽는 순서로 연결합니다.">
+  <meta property="og:url" content="https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/kubernetes-gpu-cluster-overview.html">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/kubernetes-gpu-cluster-overview.html#page","url":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/kubernetes-gpu-cluster-overview.html","name":"Kubernetes GPU 자원 할당부터 모델 서버 배포와 요청 전달까지","description":"GPU 자원 등록·Pod 배치·관측·DRA·KServe 복구·실행 그룹·Gateway와 Queue·Prefix 선택을 설명하고 상세 글을 읽는 순서로 연결합니다.","inLanguage":"ko","isPartOf":{"@id":"https://muscleleg.github.io/jaejun-wiki/#website"},"mainEntityOfPage":{"@id":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/kubernetes-gpu-cluster-overview.html"},"headline":"Kubernetes GPU 자원 할당부터 모델 서버 배포와 요청 전달까지","about":[{"@type":"Thing","@id":"https://muscleleg.github.io/jaejun-wiki/concept_graph.json#topics-kubernetes-core","name":"아키텍처·워크로드·RBAC","identifier":"topics-kubernetes-core"},{"@type":"Thing","@id":"https://muscleleg.github.io/jaejun-wiki/concept_graph.json#topics-serving","name":"서빙","identifier":"topics-serving"}]},{"@type":"WebSite","@id":"https://muscleleg.github.io/jaejun-wiki/#website","url":"https://muscleleg.github.io/jaejun-wiki/","name":"공부의 흐름을 기록하는 기술 위키","inLanguage":"ko"},{"@type":"BreadcrumbList","@id":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/kubernetes-gpu-cluster-overview.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://muscleleg.github.io/jaejun-wiki/"},{"@type":"ListItem","position":2,"name":"기술 위키","item":"https://muscleleg.github.io/jaejun-wiki/wiki.html"},{"@type":"ListItem","position":3,"name":"Cloud·Infrastructure","item":"https://muscleleg.github.io/jaejun-wiki/wiki.html#wiki-category-infrastructure"},{"@type":"ListItem","position":4,"name":"Kubernetes GPU 자원 할당부터 모델 서버 배포와 요청 전달까지"}]}]}
+  </script>
+  <!-- machine-readable-metadata:end -->
+  <link rel="stylesheet" href="../../assets/css/navigation.css?v=20260903-static-shell-1">
+</head>
+<body class="wiki-reference markdown-document site-breadcrumb-shell">
+<!-- static-shell:breadcrumb:start -->
+<nav class="site-breadcrumb" aria-label="문서 경로"><a href="../../index.html">⌂ 홈</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki.html">기술 위키</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki.html#wiki-category-infrastructure">Cloud·Infrastructure</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><span aria-current="page">Kubernetes GPU 자원 할당부터 모델 서버 배포와 요청 전달까지</span></nav>
+<!-- static-shell:breadcrumb:end -->
+
+  <main class="wrap">
+    <header id="overview" class="hero site-page-header">
+      <h1>Kubernetes GPU 자원 할당부터 모델 서버 배포와 요청 전달까지</h1>
+      <p class="lead">GPU 자원 등록·Pod 배치·관측·DRA·KServe 복구·실행 그룹·Gateway와 Queue·Prefix 선택을 설명하고 상세 글을 읽는 순서로 연결합니다.</p>
+    </header>
+    <div class="markdown-document-meta">
+      
+      <div class="markdown-actions"><a href="../../wiki.html">← 기술 위키</a></div>
+    </div>
+    <div class="markdown-layout">
+      <nav class="markdown-toc" aria-label="문서 목차">
+        <p>문서 목차</p>
+        <a href="#two-flows">GPU 자원 확보와 HTTP 요청 처리는 서로 다른 흐름이다</a>
+        <a href="#gpu-registration">GPU가 Node 자원이 되고 Pod에 할당되는 과정</a>
+        <a href="#node-placement">요청 크기와 조건에 맞는 Node를 선택하는 과정</a>
+        <a href="#observability">자원·Pod 상태가 메트릭으로 이어지는 과정</a>
+        <a href="#dra-selection">DRA로 개별 장치를 선택하고 반환하는 과정</a>
+        <a href="#kserve-deployment">KServe 선언이 모델 서버의 실행 객체가 되는 과정</a>
+        <a href="#controller-recovery">Controller가 선언된 서버 상태를 유지하고 복구하는 과정</a>
+        <a href="#execution-group">여러 Pod가 하나의 실행 그룹을 이루는 경우</a>
+        <a href="#gateway-epp">Gateway·EPP가 준비된 서버까지 요청을 전달하는 과정</a>
+        <a href="#queue-prefix">Queue·Prefix 조건에 따라 요청 목적지가 달라지는 과정</a>
+        <a href="#trace-boundaries">서버 준비부터 요청 응답까지 확인할 근거</a>
+        <a href="#all-documents">주제별 하위 문서 전체 연결</a>
+      </nav>
+      <article class="markdown-content">
+        <div class="markdown-lead"><p>GPU 모델 서버가 요청에 응답하려면 GPU가 Node 자원으로 등록되고, 필요한 자원을 요청한 Pod가 배치되며, 모델 서버가 준비된 뒤 요청 경로에 포함되어야 한다. 서버가 여러 개라면 이번 요청을 어느 서버로 보낼지도 결정해야 한다. 장치를 배정하는 Scheduler·kubelet, 서버 수와 구성을 유지하는 Controller, 요청 목적지를 선택하는 Gateway·EPP는 이 과정에서 서로 다른 일을 맡는다.</p>
+<p>Apple Silicon Mac의 Minikube 멀티노드 환경에서 Fake GPU와 Mock Model Server를 사용해 이 연결을 살펴봤다. Kubernetes 객체·Controller·Scheduling과 HTTP 요청 경로는 실제로 실행했지만, GPU 장치와 일부 서버 상태는 모의 구현이다. GPU를 할당받았다는 기록, Container가 실행됐다는 기록, 모델 연산이 가능하다는 판단을 같은 의미로 읽지 않는 것이 전체 흐름의 기준이다.</p>
+<aside class="md-component md-callout" data-component="callout"><p class="md-component-title">상위 글과 상세 글을 읽는 방법</p><div class="md-component-body"><p>본문의 순서대로 읽으면 GPU 자원을 확보하는 과정부터 준비된 서버를 선택하는 과정까지 연결된다. 각 절의 번호 목록은 상세 글을 읽을 순서다. 해당 목록을 읽고 돌아오면 이어지는 절에서 다음 문제가 생기는 이유를 설명한다. 설치 옵션·개별 오류·파생 질문까지 찾아보려면 마지막의 주제별 전체 문서 연결을 펼친다. 학습 단원과 달성 기준은 <a href="../../roadmaps/kubernetes-llm-serving-operations.html">Kubernetes GPU 클러스터 운영 로드맵</a>에서 확인할 수 있다.</p>
+</div></aside>
+</div>
+        <section id="two-flows" class="markdown-section">
+<h2>GPU 자원 확보와 HTTP 요청 처리는 서로 다른 흐름이다</h2>
+<p>GPU를 요청하는 Pod가 아직 만들어지지 않았거나 배치되지 않았다면 요청을 처리할 모델 서버도 준비되지 않는다. 반대로 서버가 이미 준비돼 있다면, 매 HTTP 요청마다 Kubernetes Scheduler가 Pod의 Node를 다시 고르지는 않는다. 먼저 서버를 만들고 유지하는 흐름이 있고, 그 서버를 사용하는 요청 흐름이 있다.</p>
+<pre><code class="language-text">서버를 준비하는 흐름
+장치 게시 → GPU 요청 → Node·장치 선택 → Container 실행 → 서버 준비
+
+요청을 처리하는 흐름
+Client → Gateway → 준비된 서버 선택 → 모델 서버 응답
+</code></pre>
+<p>본문에서는 다음 순서로 두 흐름을 연결한다.</p>
+<ol>
+<li><a href="#gpu-registration">GPU가 Node 자원이 되고 Pod에 할당되는 과정</a></li>
+<li><a href="#node-placement">요청 크기와 조건에 맞는 Node를 선택하는 과정</a></li>
+<li><a href="#observability">자원·Pod 상태가 메트릭으로 이어지는 과정</a></li>
+<li><a href="#dra-selection">DRA로 개별 장치를 선택하고 반환하는 과정</a></li>
+<li><a href="#kserve-deployment">KServe 선언이 모델 서버의 실행 객체가 되는 과정</a></li>
+<li><a href="#controller-recovery">Controller가 선언된 서버 상태를 유지하고 복구하는 과정</a></li>
+<li><a href="#execution-group">여러 Pod가 하나의 실행 그룹을 이루는 경우</a></li>
+<li><a href="#gateway-epp">Gateway·EPP가 준비된 서버까지 요청을 전달하는 과정</a></li>
+<li><a href="#queue-prefix">Queue·Prefix 조건에 따라 요청 목적지가 달라지는 과정</a></li>
+</ol>
+<p>개수 기반 Device Plugin 요청과 DRA는 장치 할당을 표현하는 두 경로다. 독립 모델 서버와 Leader·Worker 실행 그룹도 서로 다른 실행 구성이다. 아래 순서가 이 모든 방식을 한 배포에 동시에 적용했다는 뜻은 아니다. 각 구성에서 배운 책임과 상태를 연결해서 읽는 순서다.</p>
+
+</section>
+<section id="gpu-registration" class="markdown-section">
+<h2>GPU가 Node 자원이 되고 Pod에 할당되는 과정</h2>
+<p>Scheduler가 GPU를 요청한 Pod를 배치하려면 먼저 어느 Node가 GPU를 얼마나 제공하는지 알아야 한다. Device Plugin은 같은 Node의 kubelet에 장치 목록과 상태를 전달한다. kubelet은 이를 Node의 Capacity·Allocatable에 반영해 API Server에 보고한다. Pod가 <code>nvidia.com/gpu</code>를 요청하면 Scheduler는 Node의 게시량과 기존 Pod의 요청 예약을 비교해 배치할 Node를 찾는다. Node 선택 뒤에는 kubelet의 장치 관리와 Plugin의 할당·준비 과정이 이어진다.</p>
+<p><img src="../../assets/images/kubernetes-gpu-cluster-overview/gpu-registration-allocation.svg" alt="Fake GPU Operator와 Device Plugin이 장치를 게시하고, Scheduler가 Node를 선택한 뒤 kubelet과 Plugin이 논리 장치를 할당하는 흐름" loading="lazy"></p>
+<p>첫 자원 등록 실습에서는 두 Worker가 각각 가짜 GPU 2개와 1개를 게시했다. GPU를 하나씩 요청한 Pod 세 개가 자원을 예약하자 네 번째 Pod는 Pending이 됐다. 기존 Pod 하나를 삭제한 뒤에는 대기 Pod가 배치되고 장치 할당 대상도 바뀌었다.</p>
+<p>이때 <code>Allocatable: 2</code>는 현재 남은 GPU 두 개라는 뜻이 아니다. Node가 게시하는 할당 가능 용량이며, 현재 예약량은 배치된 Pod의 GPU 요청을 함께 읽어야 한다. <code>kubectl describe node</code>의 Allocated resources도 원본 Node 필드 하나가 아니라 Node와 Pod 정보를 조합한 보고서다.</p>
+<p>장치 게시·할당·소진·반환을 먼저 읽고, 실제 장치와 Fake 구현의 경계를 살펴본다.</p>
+<ol>
+<li><a href="kubernetes-gpu-pod-allocation-lab.html">Kubernetes는 GPU를 어떻게 Pod에 할당할까?</a></li>
+<li><a href="kubernetes-gpu-node-resource-registration.html">실제 GPU는 어떻게 Kubernetes Node 자원으로 등록될까?</a></li>
+<li><a href="fake-gpu-operator-node-resource-registration.html">Fake GPU Operator는 GPU가 없는 Node를 어떻게 GPU Node로 보이게 할까?</a></li>
+<li><a href="kubectl-get-describe-gpu-resources.html"><code>kubectl get</code>과 <code>describe</code>는 왜 다른 정보를 보여줄까?</a></li>
+</ol>
+<p>자원 게시가 끝나면 Kubernetes는 Node별 GPU 수량을 알게 된다. 그러나 요청 수량을 만족하는 Node가 있어야 하고, 그 Node가 Pod의 선택·허용 조건도 충족해야 실제 배치로 이어진다.</p>
+
+</section>
+<section id="node-placement" class="markdown-section">
+<h2>요청 크기와 조건에 맞는 Node를 선택하는 과정</h2>
+<p>두 Worker에 GPU가 각각 두 개씩 있어도 GPU 네 개를 요청한 Pod 하나를 배치할 수는 없다. 한 Pod는 한 Node에서 실행되므로 요청 전체를 제공할 Node가 필요하다. 같은 총량을 GPU 하나씩 요청하는 Pod 네 개로 나누면 두 Node에 두 개씩 배치할 수 있다. 후자는 독립 실행 단위 네 개이며, 하나의 모델을 네 GPU가 나누어 계산하도록 자동 구성된 결과는 아니다.</p>
+<p>GPU가 남아 있는 모양도 중요하다. 각 Node에서 GPU 하나씩 이미 예약했다면 전체 잔여량은 두 개지만, GPU 두 개를 함께 요구하는 새 Pod는 Pending이 될 수 있다. 기존 예약 하나를 해제해 한 Node에 두 개가 함께 비자 대기 Pod가 배치됐다. 자원 단편화는 총량만 확인해서는 발견하기 어렵다.</p>
+<p>수량을 충족해도 Node Label·Affinity·Taint·Toleration이 후보를 바꾼다. Label과 Affinity는 원하는 Node 특성을 표현하고, Toleration은 특정 Taint가 있는 Node에 들어갈 수 있도록 허용한다. Toleration을 추가했다고 특정 Node가 선택되는 것은 아니다. 여러 Pod를 모으거나 흩는 배치도 이후 큰 GPU 요청의 가능성에 영향을 준다.</p>
+<p>같은 배치 문제를 요청 크기, Node 조건, 예약 분포 순으로 구체화한다.</p>
+<ol>
+<li><a href="kubernetes-gpu-node-scheduling-control.html">GPU Pod의 Node 배치를 어떻게 제어할까?</a></li>
+<li><a href="kubernetes-gpu-single-pod-vs-replicas-scheduling.html">GPU 요청을 한 Pod에 모을 때와 여러 Pod로 나눌 때 배치는 어떻게 달라질까?</a></li>
+<li><a href="kubernetes-gpu-node-selection-taint-lab.html">GPU 종류와 전용 Node 조건은 후보 Node를 어떻게 바꿀까?</a></li>
+<li><a href="kubernetes-gpu-pack-spread-fragmentation-lab.html">집중과 분산은 다음 Multi-GPU Pod의 가능성을 어떻게 바꿀까?</a></li>
+</ol>
+<p>Pending의 원인은 Pod 상태 문자열만으로 결정하지 않는다. Node 배정 여부, 요청량, 기존 예약, Scheduler Event를 대조해야 한다. 이 상태를 시간에 따라 추적하려면 객체 조회와 별도로 관측 경로가 필요하다.</p>
+
+</section>
+<section id="observability" class="markdown-section">
+<h2>자원·Pod 상태가 메트릭으로 이어지는 과정</h2>
+<p>API Server의 객체 상태는 현재 Node의 게시량과 Pod의 요청·배치·준비 상태를 담는다. kube-state-metrics는 이 객체를 읽어 메트릭을 노출하고, Prometheus는 그 값을 주기적으로 수집해 시계열로 저장한다. Grafana Explore에서는 필요한 시계열을 찾아보고, Dashboard에서는 같은 지표를 반복해서 살펴볼 수 있다.</p>
+<p>예를 들어 GPU 네 개를 요청한 Pod가 Pending인 상황에서는 Node별 Allocatable, Pod의 GPU Request, Pending 상태를 각각 조회한다. 하나의 GPU 사용률 숫자로 이 상황 전체를 설명할 수는 없다. 메트릭 이름은 무엇을 측정하는지, Label은 누구의 값인지, 값은 그 상태가 얼마인지를 나타낸다. 결과가 비어 있는 것과 값이 0인 것도 구분해야 한다.</p>
+<p>Fake GPU의 사용률·Framebuffer 메트릭은 가상 장치 상태에서 만들어진 합성값이다. 수집·쿼리·화면 연결을 확인하는 데 사용할 수 있지만, 실제 CUDA 연산량이나 VRAM 압력을 측정한 값으로 해석하지 않는다. Scheduler Event 역시 상태 메트릭과 다른 진단 근거이므로 함께 읽는다.</p>
+<p>관측 전체 경로를 읽은 뒤 상태의 원천, 저장·질의, 화면을 순서대로 따라간다.</p>
+<ol>
+<li><a href="kubernetes-gpu-observability-metrics.html">Kubernetes GPU 배치 상태를 메트릭으로 읽는 법</a></li>
+<li><a href="kubernetes-kube-state-metrics-object-metrics.html">kube-state-metrics는 GPU Pod의 상태를 어떤 숫자로 보여줄까?</a></li>
+<li><a href="kubernetes-prometheus-state-metric-queries.html">Prometheus에서 Kubernetes 상태를 질의하는 법</a></li>
+<li><a href="kubernetes-grafana-explore-dashboard.html">Grafana에서 Kubernetes 상태를 읽는 법</a></li>
+</ol>
+<p>개수 기반 요청에서는 Node가 제공하는 GPU 수와 예약량을 중심으로 배치했다. 개별 GPU의 속성과 할당 수명주기까지 요청으로 표현하려면 장치 목록과 요청 조건을 연결하는 객체가 필요하다.</p>
+
+</section>
+<section id="dra-selection" class="markdown-section">
+<h2>DRA로 개별 장치를 선택하고 반환하는 과정</h2>
+<p>DRA(Dynamic Resource Allocation)는 장치 정보를 게시하고, Workload의 조건에 맞는 장치를 선택하며, 선택된 장치를 Node에서 준비하는 과정을 나누어 표현한다. Driver가 게시한 ResourceSlice는 장치 후보 목록이다. DeviceClass는 공통 요청 범주와 조건을 정의하고, ResourceClaim은 구체적인 조건·수량과 할당 결과를 담는다. Pod가 Claim을 참조하면 Scheduler가 게시된 장치와 조건을 대조해 장치와 Node를 선택한다.</p>
+<p>Fake DRA 실습에서는 A100과 T4 장치가 게시된 상태에서 A100 한 개를 요구했다. Pod가 Claim을 소비한 뒤 선택 장치가 <code>allocation</code>에, 소비 Pod가 <code>reservedFor</code>에 기록됐다. 게시되지 않은 H100 조건에서는 장치가 할당되지 않고 Pod가 Pending이었다. 장치가 없는 경우와 자원이 모두 예약된 경우를 요청 조건·인벤토리·Claim 상태·Event로 구분했다.</p>
+<p>마지막 소비 Pod를 삭제했을 때 직접 만든 Claim 객체는 남아 있어도 할당은 해제됐고, 기다리던 다른 Claim이 반환된 장치를 받았다. 같은 Claim을 재사용해도 이전 장치 ID가 항상 유지된다고 볼 수는 없다. ResourceClaimTemplate은 같은 사양으로 Pod마다 독립 Claim을 생성하므로, 기존 Claim 직접 참조와 수명주기가 다르다.</p>
+<p>장치의 한 개가 의미하는 단위도 구분한다. 전용 GPU 전체, MIG Instance, Time-slicing으로 공유하는 GPU는 할당·공유·격리의 의미가 다르다. Fake MIG에서 독립 장치의 게시·소진·반환을 확인한 결과와 실제 MIG 하드웨어 격리를 검증한 결과는 별개다. NodePrepareResources와 CDI 설정 역시 Claim 할당 뒤 실제 Container 실행 환경을 준비하는 단계로 읽는다.</p>
+<p>먼저 객체 관계를 이해하고, 선택·반환·공유 방식을 이어 읽는다.</p>
+<ol>
+<li><a href="kubernetes-dra-selection-sharing/README.html">Kubernetes는 DRA로 GPU를 어떻게 선택하고 관리할까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/dra-device-plugin-to-dra-foundations.html">Device Plugin에서 DRA까지: 장치 할당의 기반 개념</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-object-relationships.html">DRA 객체는 장치 요청과 할당을 어떻게 연결할까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-resourceclaim-device-node-selection-lab.html">DRA 장치 조건은 어떻게 실제 GPU와 Node 선택으로 이어질까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-resourceclaim-allocation-lifecycle-lab.html">ResourceClaim의 GPU는 언제 반환되고 다음 요청에 할당될까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-timeslicing-resourceclaimtemplate-lab.html">ResourceClaimTemplate으로 A100 Time-slicing 요청하기</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-mig-instance-allocation.html">MIG 인스턴스는 DRA에서 어떻게 하나의 장치가 될까?</a></li>
+</ol>
+<p>Device Plugin과 DRA는 장치 요청·선택·준비를 다루지만 모델 서버의 Image, 실행 설정과 Replica를 대신 구성하지는 않는다. 서버 선언이 실제 실행 객체로 이어지는 과정은 KServe와 Kubernetes Controller에서 살펴본다.</p>
+
+</section>
+<section id="kserve-deployment" class="markdown-section">
+<h2>KServe 선언이 모델 서버의 실행 객체가 되는 과정</h2>
+<p>모델 서버는 입력을 받아 응답하는 프로그램이며, KServe는 그 서버의 배포와 상태를 관리하는 계층이다. 먼저 Mock Model Server의 HTTP 계약·Image·Readiness를 준비하고, Deployment와 Service로 실행하는 기준선을 확인했다. 그 위에 InferenceService를 선언했을 때 KServe Controller가 하위 배포 객체를 구성하고, Kubernetes Controller들이 ReplicaSet·Pod를 만드는 관계를 따라갔다.</p>
+<p>Predictor의 GPU 요청은 최종 Pod까지 전달되어야 Scheduler가 사용할 수 있다. GPU를 확보해 Container가 Running이어도 요청을 받을 준비가 끝난 것은 아니다. 존재하지 않는 Readiness 경로가 404를 반환한 실습에서는 Process가 실행 중이지만 Ready는 실패했고, EndpointSlice 주소에도 <code>ready=false</code>가 표시됐다.</p>
+<p>원하는 수의 서버를 유지하는 문제와 업데이트 중 필요한 자원도 연결된다. 기존 NotReady Pod가 GPU를 예약하고 있으면 정상 설정의 새 Pod도 Pending에 머물 수 있다. Probe 수정, 기존 자원 반환, 새 Pod 배치, Ready와 Endpoint 회복을 각각 확인해야 한다.</p>
+<p>프로그램 준비부터 기본 배포, 선언 변환, GPU 요청과 준비 상태 순으로 읽는다.</p>
+<ol>
+<li><a href="kubernetes-serving-kserve-fake-gpu/README.html">KServe는 GPU를 요청하는 모델 서버를 어떻게 배포하고 운영할까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/mock-model-server-contract-image-and-verification.html">KServe에 올릴 Mock Model Server는 무엇을 준비해야 할까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kubernetes-deployment-mock-model-server-gpu-baseline-lab.html">Deployment와 Service로 GPU Model Server 기준선 만들기</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kserve-inferenceservice-admission-to-serving-pod-flow.html">InferenceService 생성 요청은 어떻게 실제 Serving Pod가 될까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kserve-gpu-request-multigpu-replica-rollout-lab.html">KServe의 GPU 요청은 Multi-GPU Pod와 여러 Replica로 어떻게 이어질까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kserve-prometheus-pod-discovery-http-metrics-lab.html">Prometheus는 KServe Predictor의 HTTP Metric을 어떻게 발견하고 수집할까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kserve-readiness-endpointslice-rollout-recovery-lab.html">Readiness 실패는 KServe Pod와 Endpoint에 어떻게 나타날까?</a></li>
+</ol>
+<p>상위 선언이 한 번 하위 객체로 변환됐다는 사실만으로 실행 상태가 계속 유지되는 이유까지 설명되지는 않는다. Pod나 Deployment가 사라질 때 어떤 Controller가 차이를 발견하고 복구하는지 확인해야 한다.</p>
+
+</section>
+<section id="controller-recovery" class="markdown-section">
+<h2>Controller가 선언된 서버 상태를 유지하고 복구하는 과정</h2>
+<p>Controller는 원하는 상태와 현재 상태를 비교하고 차이를 줄이는 Reconcile을 반복한다. InferenceService는 원하는 서버 상태를 저장한 객체이고, 실제로 객체를 생성·수정하는 실행 주체는 Controller다. OwnerReference는 소유 관계를 표현하며, 그것만으로 프로그램이 실행되는 것은 아니다.</p>
+<p>Pod를 삭제했을 때는 ReplicaSet Controller가 새 Pod를 만들었고, Deployment를 삭제했을 때는 KServe Controller가 배포 계층을 다시 만들었다. KServe Controller를 멈춘 상태에서는 InferenceService가 남아 있어도 삭제된 Deployment가 복구되지 않았고, Controller가 돌아온 뒤에야 다시 생성됐다. 상태 필드가 마지막 관측값으로 남을 수 있으므로 상위 Status만으로 현재 실행을 단정하지 않는다.</p>
+<p>복구는 객체 수만 맞추는 일이 아니다. 새 Pod가 GPU를 확보했는지, Container가 실행됐는지, Readiness를 통과했는지, Endpoint에 포함됐는지, 실제 HTTP가 응답하는지 확인 범위를 나누어야 한다. Pod 재생성과 같은 Pod 안의 Container 재시작도 이름·UID·restartCount로 구분한다.</p>
+<ol>
+<li><a href="kubernetes-serving-controller-reconcile-recovery/README.html">KServe의 선언 상태는 Controller Reconcile로 어떻게 복구될까?</a></li>
+<li><a href="kubernetes-serving-controller-reconcile-recovery/kserve-pod-deployment-controller-recovery-lab.html">Pod·Deployment·Controller가 사라지면 누가 KServe를 복구할까?</a></li>
+</ol>
+<p>독립 서버 Replica라면 한 서버가 먼저 준비돼도 그 서버부터 요청을 처리할 수 있다. 여러 Pod가 함께 하나의 모델 실행을 구성한다면 일부 Pod만 살아 있는 상태의 의미가 달라진다.</p>
+
+</section>
+<section id="execution-group" class="markdown-section">
+<h2>여러 Pod가 하나의 실행 그룹을 이루는 경우</h2>
+<p>독립 Replica 세 개는 각각 요청을 처리할 서버 세 개다. Leader 한 개와 Worker 두 개로 구성한 실행 그룹은 세 구성원이 함께 서버 하나를 이루는 구조다. LWS(LeaderWorkerSet)의 <code>size</code>는 Leader를 포함한 그룹 구성원 수이고, <code>replicas</code>는 그 그룹을 몇 벌 만드는지 정한다. 구성원끼리의 Rank·통신·모델 계산은 분산 Runtime의 책임이다.</p>
+<p>그룹을 만드는 Controller와 그룹을 배치하는 Scheduler도 구분해야 한다. Kubernetes 1.34·LWS 0.11·Volcano 1.14의 비교에서는 GPU 세 개를 요구하는 구성원 세 개에 가용 GPU 두 개를 제공했다. 기본 Scheduler에서는 두 Pod가 Running이고 하나가 Pending이었다. Volcano Gang에서는 그룹 조건을 충족하지 못해 세 Pod 모두 Node 미배정 Pending이었다. 그룹 요구량을 두 개로 줄였을 때는 배치가 진행됐다.</p>
+<p>그룹 하나는 여러 Node에 걸칠 수 있어도 각 Pod의 요청은 한 Node에서 충족해야 한다. Node 조건·Toleration·Rack Label·Topology 정책은 배치할 수 있는 Node 조합을 바꾼다. 이때 Label이 나타내는 배치 영역과 실제 네트워크·GPU 연결 성능도 구분해야 한다.</p>
+<p>Worker 삭제 후 그룹 전체의 Pod UID가 바뀌는 복구도 관찰했다. 그룹을 다시 생성해 Running·Ready로 돌려놓는 일과 모델 통신·진행 중인 요청을 복원하는 일은 별개다. BusyBox 대기 Process의 Ready를 모델 로딩·Worker 합류가 끝났다는 증거로 사용하지 않는다.</p>
+<p>실행 단위의 의미, 객체 수, 부분 배치, 여러 Node의 배치, 준비와 복구 순으로 읽는다.</p>
+<ol>
+<li><a href="kubernetes-gpu-multinode-group-placement/README.html">Kubernetes는 여러 GPU Pod를 하나의 실행 그룹으로 어떻게 배치할까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/distributed-model-execution-group.html">하나의 모델을 여러 Pod로 실행할 때 Leader와 Worker는 왜 한 그룹일까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/lws-size-replicas-lab.html">LWS의 size와 replicas는 어떤 Pod와 StatefulSet을 만들까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/default-vs-gang-lab.html">GPU가 부족할 때 기본 Scheduler와 Gang Scheduler는 어떻게 다르게 배치할까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/multi-node-gpu-group-placement.html">하나의 GPU 실행 그룹은 어떻게 여러 Node에 걸쳐 배치될까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/gang-readiness-serving.html">Gang 배치와 Pod Ready는 언제 서빙 가능 상태를 의미할까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/group-recovery-lab.html">Worker 하나를 삭제했는데 왜 실행 그룹 전체가 다시 만들어질까?</a></li>
+</ol>
+<p>독립 서버든 실행 그룹이든 요청을 받을 준비가 끝나면 Client를 그 서버에 연결하는 경로가 필요하다. 서버를 배치하는 단계와 요청을 전달하는 단계의 경계에서 Gateway·EPP를 살펴본다.</p>
+
+</section>
+<section id="gateway-epp" class="markdown-section">
+<h2>Gateway·EPP가 준비된 서버까지 요청을 전달하는 과정</h2>
+<p>Gateway API의 선언과 실제 HTTP를 처리하는 Gateway 프로그램은 서로 다른 대상이다. Gateway와 HTTPRoute로 입구와 전달 조건을 표현하고, 실제 구현이 그 설정을 실행한다. 모델 서버 후보를 묶는 InferencePool과 그 후보 중 목적지를 고르는 EPP(Endpoint Picker)까지 연결하면 요청을 받을 수 있는 서버를 선택할 수 있다.</p>
+<p>Gateway는 EPP에 목적지 선택을 조회한 뒤 선택된 서버로 HTTP 요청을 전달한다. EPP가 요청을 받을 새 Pod의 Node를 고르거나 GPU 장치를 옮기는 것은 아니다. 같은 EPP를 여러 Pool이 참조해도 담당 후보가 자동으로 합쳐진다고 가정할 수 없으며, Pool의 EPP 참조와 EPP 자신의 Pool 설정을 함께 읽어야 한다.</p>
+<p><img src="../../assets/images/kubernetes-gpu-cluster-overview/kserve-gateway-epp-responsibilities.svg" alt="KServe의 배포 제어 실습과 Gateway·EPP의 요청 대상 선택 실습을 구분한 구조. 실선은 HTTP 전달, 점선은 선택 조회와 응답이다." loading="lazy"></p>
+<p>이 그림은 KServe 배포와 Gateway·EPP의 별도 실습에서 확인한 책임을 나눈 것이다. 실제 구성은 서버 프로그램·후보 객체·준비 검사·전달 경로를 맞춰 확인해야 한다. 도메인·경로 조건, Pod의 Ready, EPP가 가진 후보의 상태, 실제 HTTP 응답도 각각 다른 근거다.</p>
+<p>선택에 필요한 메트릭 역시 수집 성공과 의미를 나누어 읽는다. Prometheus Target이 살아 있다는 것, EPP가 후보를 알고 있다는 것, 해당 후보가 선택됐다는 것, HTTP 요청이 성공했다는 것은 같은 사실이 아니다. 엔진 메트릭 매핑, 인증·RBAC, 수집 시각까지 맞춰야 선택 결과를 해석할 수 있다.</p>
+<p>입구의 선언·실행 주체, Pool 범위, 실제 요청과 관측 순으로 읽는다.</p>
+<ol>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/README.html">GPU 모델 서버까지 요청은 Gateway와 llm-d에서 어떻게 전달될까?</a></li>
+<li><a href="../llm-systems/gateway-api-agentgateway-llmd-gateway-relationship.html">Gateway API, agentgateway와 llm-d-gateway는 어떤 관계일까?</a></li>
+<li><a href="../llm-systems/llmd-httproute-inferencepool-epp-endpoint-selection.html">서로 다른 InferencePool은 왜 EPP를 따로 배포해야 할까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/gateway-simulator-lab.html">두 모델 서버 시뮬레이터로 Gateway 요청 경로와 후보 변경을 검증하기</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/prometheus-gateway-epp-metrics.html">Gateway와 EPP 메트릭은 요청 경로의 어디까지 증명할까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/gpu-routing-runtime-boundaries.html">GPU 할당·요청 Routing·추론 Runtime은 어디서 책임이 나뉠까?</a></li>
+</ol>
+<p>여기까지 연결하면 준비된 후보로 요청을 보낼 수 있다. 같은 요청을 처리할 후보가 여러 개일 때 어느 서버를 선호할지는 Queue·Prefix 등의 선택 정책에서 결정한다.</p>
+
+</section>
+<section id="queue-prefix" class="markdown-section">
+<h2>Queue·Prefix 조건에 따라 요청 목적지가 달라지는 과정</h2>
+<p>Queue 기반 선택은 대기열이 작은 후보를 선호하는 방식이다. 선택 원인을 확인하려면 한 서버에 직접 부하를 만들고, Gateway로 별도 요청을 보내며, 같은 구간의 대기열과 선택 카운터를 대조해야 한다. 실습에서 대기열 0인 서버의 성공 선택 카운터는 4→10으로 증가했고, 대기열 4인 서버는 6→6으로 유지됐다. 서로 다른 시점의 Queue와 카운터를 붙여 선택 원인을 단정하지 않았다.</p>
+<p>Prefix 기반 선택은 비슷한 입력 앞부분을 처리한 후보를 선호할 이유에서 출발한다. 같은 긴 Prefix를 반복한 경우와 입력 앞부분을 바꾼 경우의 후보 선택을 비교했다. 다만 EPP가 Prefix 인덱스에서 재사용 가능성을 추정하는 것과 엔진이 실제 KV Cache Block을 보유하고 재사용하는 것은 서로 다른 상태다. 시뮬레이터의 선택 결과만으로 실제 GPU Cache Hit나 지연 개선을 입증할 수는 없다.</p>
+<p>여러 Scorer를 함께 사용하면 각 값이 점수로 변환되고 weight가 그 중요도를 조정한다. weight가 2:3이라는 말은 요청을 정확히 2:3으로 분배한다는 뜻이 아니다. Plugin 등록과 Profile에서 활성화하는 설정도 구분해야 한다. Prefix 인덱스의 상태, 사용자 구분, 설정 적용 범위와 재시작 조건은 관련 세부 글에서 확인한다.</p>
+<p>먼저 전체 선택 구조를 읽고 설정·Queue 관찰·Prefix 관찰·점수 계산으로 들어간다.</p>
+<ol>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/README.html">Ready인 모델 서버 중 요청은 어디로 보내야 할까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/pool-epp-scope.html">Pool에 EPP를 지정했는데 왜 EPP에도 Pool을 설정해야 할까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/plugin-configuration.html">EPP Plugin은 어디에 추가하고 선택 정책에는 어떻게 연결할까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/queue-routing-lab.html">한 Pod에 대기열을 만들면 EPP의 선택은 어떻게 달라질까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/prefix-routing-lab.html">같은 Prefix와 달라진 Prefix는 EPP의 선택을 어떻게 바꿀까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/prefix-index.html">EPP는 Prefix를 무엇으로 기억하고 점수로 바꿀까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/scoring-and-weights.html">EPP는 weight를 적용해 Pod별 최종 점수를 어떻게 계산하고 선택할까?</a></li>
+</ol>
+
+</section>
+<section id="trace-boundaries" class="markdown-section">
+<h2>서버 준비부터 요청 응답까지 확인할 근거</h2>
+<p>GPU 한 개를 요청하는 서버 두 개를 배포하고 한 요청을 보내는 예시에서는 서버 준비와 요청 처리를 다음처럼 나누어 읽을 수 있다. 표는 각 실습을 연결하는 확인 기준이며, 별도 실습들을 하나의 통합 배포로 검증했다는 결과표는 아니다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>흐름</th>
+<th>확인할 질문</th>
+<th>담당 주체와 확인 근거</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>서버 준비</td>
+<td>GPU가 자원으로 보이는가?</td>
+<td>Device Plugin·DRA Driver·kubelet, Node 자원 또는 ResourceSlice</td>
+</tr>
+<tr>
+<td>서버 준비</td>
+<td>필요한 수량·장치·Node 조건을 충족하는가?</td>
+<td>Scheduler, Pod의 Node 배정·Event·Claim 할당</td>
+</tr>
+<tr>
+<td>서버 준비</td>
+<td>선언한 서버 수와 구성이 만들어졌는가?</td>
+<td>KServe·Kubernetes Controller, Deployment·ReplicaSet·Pod</td>
+</tr>
+<tr>
+<td>서버 준비</td>
+<td>그룹의 구성원과 준비 상태가 충족되는가?</td>
+<td>LWS·Gang Scheduler·Runtime, 그룹 조건·UID·Readiness</td>
+</tr>
+<tr>
+<td>요청 처리</td>
+<td>들어온 요청이 어느 후보 묶음으로 가는가?</td>
+<td>Gateway·HTTPRoute·InferencePool</td>
+</tr>
+<tr>
+<td>요청 처리</td>
+<td>그 후보 중 어느 서버를 선택했는가?</td>
+<td>EPP, 활성 정책·Queue·Prefix·선택 메트릭</td>
+</tr>
+<tr>
+<td>요청 처리</td>
+<td>선택된 서버가 실제 응답했는가?</td>
+<td>모델 서버, HTTP 응답·로그·요청 메트릭</td>
+</tr>
+<tr>
+<td>관측</td>
+<td>이 근거들이 같은 시점의 상태인가?</td>
+<td>API 조회·Event·Prometheus·Grafana의 시각과 Label</td>
+</tr>
+</tbody></table>
+</div>
+<p>이 연결을 기준으로 <code>Pending</code>, <code>Running</code>, <code>Ready</code>, 후보 등록, Endpoint 선택, HTTP 성공을 구분한다. GPU 부족을 요청 라우팅 문제로 해석하거나, 요청 목적지가 바뀐 사실을 Pod 배치가 바뀐 것으로 해석하는 혼동도 줄일 수 있다.</p>
+
+</section>
+<section id="all-documents" class="markdown-section">
+<h2>주제별 하위 문서 전체 연결</h2>
+<p>본문의 번호 목록은 핵심 내용을 이어 읽는 순서다. 아래에는 그 과정에서 파생된 설치·옵션·객체 관계·인증·오류·관측 문서까지 주제별로 연결했다. 상위 설명만으로 막히는 질문이 있을 때 해당 가지를 펼쳐 읽고 본문으로 돌아온다.</p>
+<details class="md-component md-details"><summary>Kubernetes는 GPU를 어떻게 Pod에 할당할까? · 전체 하위 글</summary><div class="md-component-body"><ul>
+<li><a href="kubernetes-gpu-pod-allocation-lab.html">Kubernetes는 GPU를 어떻게 Pod에 할당할까?</a><ul>
+<li><a href="kubernetes-gpu-node-scheduling-control.html">GPU Pod의 Node 배치를 어떻게 제어할까?</a><ul>
+<li><a href="kubernetes-gpu-single-pod-vs-replicas-scheduling.html">GPU 요청을 한 Pod에 모을 때와 여러 Pod로 나눌 때 배치는 어떻게 달라질까?</a></li>
+<li><a href="kubernetes-gpu-node-selection-taint-lab.html">GPU 종류와 전용 Node 조건은 후보 Node를 어떻게 바꿀까?</a></li>
+<li><a href="kubernetes-gpu-pack-spread-fragmentation-lab.html">집중과 분산은 다음 Multi-GPU Pod의 가능성을 어떻게 바꿀까?</a></li>
+<li><a href="kubectl-node-label-display-filter.html">kubectl get -L과 -l은 Node Label을 어떻게 보여주고 필터링할까?</a></li>
+</ul>
+</li>
+<li><a href="helm-chart-rendered-image-check.html">Helm Chart가 사용할 Image 확인</a></li>
+<li><a href="container-image-arm64-support-check.html">Container Image의 ARM64 지원 확인</a></li>
+<li><a href="helm-image-inspection-flow.html">두 명령의 연결</a></li>
+<li><a href="kubernetes-dra-selection-sharing/README.html">Kubernetes는 DRA로 GPU를 어떻게 선택하고 관리할까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/LEARNING_CHECKLIST.html">DRA 장치 선택·수명주기와 GPU 공유 학습 체크리스트</a></li>
+<li><a href="kubernetes-dra-selection-sharing/dra-device-plugin-to-dra-foundations.html">Device Plugin에서 DRA까지: 장치 할당의 기반 개념</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-device-plugin-vs-dra-node-plugin.html">Device Plugin과 DRA Driver는 장치를 어떻게 다르게 게시하고 준비할까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-device-manager-vs-dra-manager.html">Device Manager와 DRA Manager는 장치를 어떻게 다르게 선택하고 준비할까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-device-manager-to-dra-evolution.html">Device Manager에서 DRA로: Kubernetes는 왜 두 장치 할당 경로를 유지할까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-device-plugin-gpu-model-mig-selection-boundary.html">Device Plugin은 GPU 모델과 MIG 장치를 어디까지 구분할 수 있을까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-device-plugin-vs-dra-gpu-card-selection.html">Device Plugin과 DRA는 GPU를 어디까지 선택할 수 있을까?</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-device-plugin-allocate-container-access.html">Device Plugin의 Allocate는 무엇을 할까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/container-process-gpu-access-requirements.html">Container Process가 GPU를 사용하려면 무엇이 필요할까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-kubelet-device-manager-gpu-selection.html">Scheduler가 Node를 고른 뒤 kubelet은 GPU ID를 어떻게 선택할까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-driver-component-deployment-shapes.html">DRA Driver는 왜 하나의 Pod나 Process로 고정되지 않을까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-node-prepare-resources.html">DRA Node Plugin의 NodePrepareResources는 무엇을 할까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-node-prepare-cdi-runtime-settings.html">NodePrepareResources는 GPU Runtime 설정을 어떻게 전달할까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/cdi-spec-node-storage-runtime-resolution.html">CDI Spec은 Node 어디에 저장되고 Runtime은 언제 적용할까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/nvidia-toolkit-dra-cdi-container-integration.html">GPU는 컨테이너에 어떻게 연결될까? NVIDIA Toolkit·DRA·CDI의 역할</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-kubelet-plugin-registration-cri-container-config.html">kubelet은 나중에 설치된 장치 Plugin을 어떻게 발견하고 Container 실행에 반영할까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/why-dra-is-dynamic.html">DRA의 Dynamic은 무엇이 동적이라는 뜻일까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/why-learn-dra-after-device-plugin.html">GPU 개수 요청을 이해한 다음 DRA를 배우는 이유</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-mig-instance-allocation.html">MIG 인스턴스는 DRA에서 어떻게 하나의 장치가 될까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/fake-gpu-dra-mig-instance-allocation-lab.html">Fake GPU로 MIG 인스턴스의 할당과 소진을 어떻게 재현했을까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-object-relationships.html">DRA 객체는 장치 요청과 할당을 어떻게 연결할까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-driver-resource-slice.html">DRA Driver는 장치를 어떻게 ResourceSlice로 게시할까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-resourceclaim-template-pod-lifecycle.html">ResourceClaim과 ResourceClaimTemplate은 Pod에 장치를 어떻게 연결할까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-resourceclaim-device-allocation-boundary.html">ResourceClaim은 Pod가 아니라 장치 할당의 경계를 나타낸다</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-resourceclaimtemplate-generated-resourceclaim.html">ResourceClaimTemplate은 어떻게 Pod별 ResourceClaim으로 만들어질까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/why-resourceclaim-uses-deviceclass-instead-of-resourceslice.html">ResourceClaim은 왜 ResourceSlice를 직접 지정하지 않고 DeviceClass를 거칠까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-scheduler-vendor-device-standard-resource.html">Vendor 장치는 어떻게 Kubernetes Scheduler가 판단할 수 있는 자원이 될까?</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-resourceclaim-allocation-lifecycle-lab.html">ResourceClaim의 GPU는 언제 반환되고 다음 요청에 할당될까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-claim-allocation-release-flow.html">ResourceClaim의 allocation과 reservedFor는 누가 기록하고 지울까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-resourceclaim-controller-watch-reconcile.html">ResourceClaim Controller는 Pod와 Claim을 어떻게 Watch할까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-containercreating-stale-kubelet-checkpoint.html">DRA Pod가 ContainerCreating에서 멈추면 어디부터 확인해야 할까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-resourceclaim-device-node-selection-lab.html">DRA 장치 조건은 어떻게 실제 GPU와 Node 선택으로 이어질까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/fake-gpu-operator-dra-plugin-enablement.html">Fake GPU Operator에서 DRA Plugin을 어떻게 활성화할까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-timeslicing-resourceclaimtemplate-lab.html">ResourceClaimTemplate으로 A100 Time-slicing 요청하기</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-same-claim-multiple-containers.html">Time-slicing 설정 없이 두 Container가 같은 Claim을 사용하면 어떻게 될까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-resourceclaimtemplate-generated-claim-count.html">ResourceClaimTemplate에서 실제 Claim은 몇 개 생성될까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-timeslicing-cdi-runtime-boundary.html">Time-slicing CDI Spec이 만들어졌는데 Container에는 왜 보이지 않을까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-dra-timeslicing-claim-config-driver-boundary.html">ResourceClaimTemplate의 Time-slicing 값만으로 GPU 공유가 설정될까?</a></li>
+<li><a href="kubernetes-dra-selection-sharing/kubernetes-gpu-timeslicing-device-plugin-vs-dra.html">Kubernetes에서 GPU Time-slicing을 제공하는 두 가지 방법</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/nvidia-device-plugin-mig-timeslicing-multi-node-profiles.html">NVIDIA Device Plugin의 MIG와 Time-slicing 설정은 여러 GPU Node에 어떻게 적용될까?</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/nvidia-device-plugin-profiles-do-not-merge.html">NVIDIA Device Plugin Profile은 왜 일부 값만 병합할 수 없을까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-dra-selection-sharing/nvidia-timeslicing-configmap-only-increases-resource-replicas.html">Time-slicing ConfigMap이 하는 일은 GPU 자원 하나당 Replica 배율을 늘리는 것뿐이다</a><ul>
+<li><a href="kubernetes-dra-selection-sharing/nvidia-timeslicing-renamebydefault-shared-resource-name.html"><code>renameByDefault</code>는 전용 GPU와 Time-slicing GPU를 선택하는 옵션이 아니다</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/README.html">KServe는 GPU를 요청하는 모델 서버를 어떻게 배포하고 운영할까?</a><ul>
+<li><a href="kubernetes-serving-kserve-fake-gpu/mock-model-server-contract-image-and-verification.html">KServe에 올릴 Mock Model Server는 무엇을 준비해야 할까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kubernetes-deployment-mock-model-server-gpu-baseline-lab.html">Deployment와 Service로 GPU Model Server 기준선 만들기</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kserve-cert-manager-webhook-tls.html">KServe 설치 전에 왜 cert-manager가 필요할까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kserve-inferenceservice-admission-to-serving-pod-flow.html">InferenceService 생성 요청은 어떻게 실제 Serving Pod가 될까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kserve-gpu-request-multigpu-replica-rollout-lab.html">KServe의 GPU 요청은 Multi-GPU Pod와 여러 Replica로 어떻게 이어질까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kserve-prometheus-pod-discovery-http-metrics-lab.html">Prometheus는 KServe Predictor의 HTTP Metric을 어떻게 발견하고 수집할까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kserve-readiness-endpointslice-rollout-recovery-lab.html">Readiness 실패는 KServe Pod와 Endpoint에 어떻게 나타날까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kubectl-run-cli-option-boundaries.html">kubectl run에서 -i, --rm, --와 단일 -는 무엇이 다를까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kubernetes-pod-service-request-network-path.html">Pod의 Service 요청은 어떻게 다른 Node의 Pod까지 도달할까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kubernetes-service-endpointslice-structure.html">Service의 EndpointSlice는 언제 하나이고 언제 여러 개일까?</a></li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/LEARNING_CHECKLIST.html">KServe 배포와 GPU 요청 전달 학습 체크리스트</a></li>
+<li><a href="kubernetes-serving-controller-reconcile-recovery/README.html">KServe의 선언 상태는 Controller Reconcile로 어떻게 복구될까?</a><ul>
+<li><a href="kubernetes-serving-controller-reconcile-recovery/kserve-pod-deployment-controller-recovery-lab.html">Pod·Deployment·Controller가 사라지면 누가 KServe를 복구할까?</a></li>
+<li><a href="kubernetes-serving-controller-reconcile-recovery/kserve-stop-annotation-serving-pause-resume.html">KServe는 stop Annotation으로 서비스를 어떻게 일시 중지할까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-serving-kserve-fake-gpu/kubernetes-external-http-service-ingress-gateway-istio.html">외부 HTTP 요청을 Service로 연결하는 세 가지 방법: Ingress, Gateway API, Istio</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-gpu-multinode-group-placement/README.html">Kubernetes는 여러 GPU Pod를 하나의 실행 그룹으로 어떻게 배치할까?</a><ul>
+<li><a href="kubernetes-gpu-multinode-group-placement/distributed-model-execution-group.html">하나의 모델을 여러 Pod로 실행할 때 Leader와 Worker는 왜 한 그룹일까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/lws-size-replicas-lab.html">LWS의 size와 replicas는 어떤 Pod와 StatefulSet을 만들까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/default-vs-gang-lab.html">GPU가 부족할 때 기본 Scheduler와 Gang Scheduler는 어떻게 다르게 배치할까?</a><ul>
+<li><a href="kubernetes-gpu-multinode-group-placement/lws-volcano-installation.html">LWS와 Volcano는 어떻게 설치하고 함께 사용할까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/kubectl-group-inspection-deletion.html">LWS 실습에서 Pod 위치·변경·종속 객체 삭제를 확인하는 명령</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-gpu-multinode-group-placement/multi-node-gpu-group-placement.html">하나의 GPU 실행 그룹은 어떻게 여러 Node에 걸쳐 배치될까?</a><ul>
+<li><a href="kubernetes-gpu-multinode-group-placement/lws-exclusive-topology.html">exclusive-topology는 실행 그룹을 같은 Rack에 어떻게 모을까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-gpu-multinode-group-placement/leader-discovery-bootstrap.html">LWS는 Worker에게 왜 Leader 주소와 자기 인덱스만 전달할까?</a><ul>
+<li><a href="kubernetes-gpu-multinode-group-placement/pod-dns-search.html">Pod의 짧은 DNS 이름은 왜 실패하고 전체 주소는 조회됐을까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-gpu-multinode-group-placement/gang-readiness-serving.html">Gang 배치와 Pod Ready는 언제 서빙 가능 상태를 의미할까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/group-recovery-lab.html">Worker 하나를 삭제했는데 왜 실행 그룹 전체가 다시 만들어질까?</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/lws-ownership-podgroup.html">Leader Pod가 Worker StatefulSet과 PodGroup의 Owner인 이유</a></li>
+<li><a href="kubernetes-gpu-multinode-group-placement/fake-gpu-environment.html">Fake GPU 환경은 실행 그룹 배치의 어디까지 검증할까?</a><ul>
+<li><a href="kubernetes-gpu-multinode-group-placement/kserve-stop-resume.html">KServe의 stop 어노테이션으로 GPU를 비우고 다시 실행하기</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-gpu-multinode-group-placement/LEARNING_CHECKLIST.html">Multi-node 실행 그룹과 Gang·Topology 배치 학습 체크리스트</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</div></details>
+<details class="md-component md-details"><summary>Kubernetes GPU 배치 상태를 메트릭으로 읽는 법 · 전체 하위 글</summary><div class="md-component-body"><ul>
+<li><a href="kubernetes-gpu-observability-metrics.html">Kubernetes GPU 배치 상태를 메트릭으로 읽는 법</a><ul>
+<li><a href="kubernetes-kube-state-metrics-object-metrics.html">kube-state-metrics는 GPU Pod의 상태를 어떤 숫자로 보여줄까?</a><ul>
+<li><a href="kubernetes-deployment-replica-state-metrics.html">Deployment Replica 메트릭은 무엇을 나타낼까?</a></li>
+</ul>
+</li>
+<li><a href="kubernetes-prometheus-state-metric-queries.html">Prometheus에서 Kubernetes 상태를 질의하는 법</a></li>
+<li><a href="kubernetes-grafana-explore-dashboard.html">Grafana에서 Kubernetes 상태를 읽는 법</a></li>
+<li><a href="kubernetes-gpu-observability-environment-config.html">Kubernetes GPU 관측 환경과 설정 원문</a></li>
+</ul>
+</li>
+</ul>
+</div></details>
+<details class="md-component md-details"><summary>GPU 모델 서버까지 요청은 Gateway와 llm-d에서 어떻게 전달될까? · 전체 하위 글</summary><div class="md-component-body"><ul>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/README.html">GPU 모델 서버까지 요청은 Gateway와 llm-d에서 어떻게 전달될까?</a><ul>
+<li><a href="../llm-systems/llmd-httproute-inferencepool-epp-endpoint-selection.html">서로 다른 InferencePool은 왜 EPP를 따로 배포해야 할까?</a><ul>
+<li><a href="../llm-systems/llmd-epp-engine-metric-mapping-and-scoring.html">EPP는 추론 엔진별 메트릭을 어떻게 읽고 Endpoint 점수를 계산할까?</a><ul>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/epp-plugin-extension.html">기본 EPP 설정에 어떤 Plugin을 추가해 선택 기준을 확장할 수 있을까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/epp-default-versus-payload-agnostic.html">EPP의 두 선택 정책: 요청 내용까지 고려할까, 본문 해석 없이 고를까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/epp-prefix-index-query-metrics-boundary.html">내 요청의 Prefix가 EPP에 등록돼 있는지 직접 확인할 수 있을까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/epp-scorer-weight-final-score-selection.html">EPP는 weight를 적용해 Pod별 최종 점수를 어떻게 계산하고 선택할까?</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/llmd-epp-ready-endpoints-pod-readiness-metrics-freshness.html">EPP의 Ready Endpoint 수는 Pod Ready와 어떻게 다를까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/inferencepool-composition-boundaries.html">InferencePool·실행 그룹·모델·EPP Replica의 수는 어떤 관계일까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/epp-shared-pool-failure-path.html">다른 Pool의 EPP를 참조하면 선택은 어디서 실패할까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/inferencepool-epp-watch-configuration.html">InferencePool에 EPP를 연결해도 EPP의 감시 대상은 바뀌지 않는다</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/gateway-api-agentgateway-llmd-gateway-relationship.html">Gateway API, agentgateway와 llm-d-gateway는 어떤 관계일까?</a><ul>
+<li><a href="../llm-systems/httproute-hostnames-shared-api-path.html">여러 모델 서비스가 같은 /v1/ 경로를 사용하려면 HTTPRoute를 어떻게 나눌까?</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/prometheus-gateway-epp-metrics.html">Gateway와 EPP 메트릭은 요청 경로의 어디까지 증명할까?</a><ul>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/prometheus-gateway-epp-scrape.html">Gateway와 EPP의 /metrics를 Prometheus 수집 대상으로 어떻게 연결할까?</a><ul>
+<li><a href="../llm-systems/llmd-epp-metrics-delegated-authentication-authorization.html">EPP는 Kubernetes 권한으로 메트릭 접근을 어떻게 제어할까?</a><ul>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/rbac-service-specific-metrics.html">같은 /metrics 경로의 서비스들을 Kubernetes 권한으로 어떻게 구분할까?</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/prometheus-kubernetes-discovery-relabel.html">Prometheus의 Kubernetes 발견과 relabel은 어떻게 Scrape 주소를 만들까?</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/promql-request-rate-and-latency.html">PromQL의 rate·increase·sum by는 요청 수와 평균 지연을 어떻게 계산할까?</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/gateway-simulator-lab.html">두 모델 서버 시뮬레이터로 Gateway 요청 경로와 후보 변경을 검증하기</a><ul>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/gateway-node-memory-pressure.html">HTTPRoute 상태가 비어 있을 때 Node 메모리 압박을 어떻게 구분할까?</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/gpu-routing-runtime-boundaries.html">GPU 할당·요청 Routing·추론 Runtime은 어디서 책임이 나뉠까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/inference-objective-model-rewrite.html">InferencePool 외에 InferenceObjective와 InferenceModelRewrite는 왜 필요할까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/envoy-ai-gateway-epp-hooks-includeall.html">Envoy·AI Gateway·EPP는 어떻게 연결되는가: 설정 변환, 훅, includeAll의 역할</a><ul>
+<li><a href="../llm-systems/kubernetes-serving-gateway-epp/ai-gateway-extproc-request-processing-sidecar.html">AI Gateway의 ExtProc는 무엇을 하는가: 요청 가공과 보조 컨테이너 자동 추가</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</div></details>
+<details class="md-component md-details"><summary>Ready인 모델 서버 중 요청은 어디로 보내야 할까? · 전체 하위 글</summary><div class="md-component-body"><ul>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/README.html">Ready인 모델 서버 중 요청은 어디로 보내야 할까?</a><ul>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/pool-epp-scope.html">Pool에 EPP를 지정했는데 왜 EPP에도 Pool을 설정해야 할까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/plugin-configuration.html">EPP Plugin은 어디에 추가하고 선택 정책에는 어떻게 연결할까?</a><ul>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/default-vs-payload-agnostic.html">default와 payload-agnostic은 요청에서 무엇을 다르게 보는가?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/plugin-catalog.html">선택 기준을 늘리려면 어떤 EPP Plugin을 검토할 수 있을까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/configmap-reload.html">ConfigMap을 바꾼 뒤 언제 재시작을 생략할 수 있을까?</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/queue-routing-lab.html">한 Pod에 대기열을 만들면 EPP의 선택은 어떻게 달라질까?</a><ul>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/port-forward-single-pod.html">Service로 포트포워딩해도 왜 Pod 하나로만 요청이 갈까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/metrics-interpretation.html">대기열과 선택 카운터는 각각 무엇을 증명할까?</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/prefix-routing-lab.html">같은 Prefix와 달라진 Prefix는 EPP의 선택을 어떻게 바꿀까?</a><ul>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/jq-json-curl.html">jq로 JSON을 만들고 curl에 넘기는 명령은 어떻게 읽을까?</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/prefix-index.html">EPP는 Prefix를 무엇으로 기억하고 점수로 바꿀까?</a><ul>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/prefix-index-query.html">문자열을 주고 EPP에 Prefix가 기록돼 있는지 조회할 수 있을까?</a></li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/prefix-user-isolation.html">Prefix Cache는 사용자를 구분할까? 사용자별로 나누려면 무엇이 필요할까?</a></li>
+</ul>
+</li>
+<li><a href="../llm-systems/kubernetes-serving-routing-placement/scoring-and-weights.html">EPP는 weight를 적용해 Pod별 최종 점수를 어떻게 계산하고 선택할까?</a></li>
+</ul>
+</li>
+</ul>
+</div></details>
+
+</section>
+        
+      </article>
+    </div>
+  </main>
+  <a class="home-fab" href="../../index.html" aria-label="학습 홈으로 이동">⌂ 홈</a>
+  <!-- static-shell:global-navigation:start -->
+<nav class="global-learning-nav" data-project-root="../../" aria-label="공통 학습 문서 이동"><a href="../../index.html">홈</a><a href="../../projects.html">프로젝트</a><a href="../../blog.html">블로그</a><a href="../../wiki.html" aria-current="page">위키</a><a href="../../roadmap.html">로드맵</a><div class="global-learning-nav-record"><button type="button" class="global-learning-nav-record-trigger" aria-expanded="false" aria-controls="globalLearningRecordMenu" aria-haspopup="true" aria-label="기록 메뉴 열기">기록</button><div id="globalLearningRecordMenu" class="global-learning-nav-record-menu" hidden aria-label="학습 기록 이동"><a href="../../learning_history.html">학습 기록</a><a href="../../learning_backlog.html">학습 백로그</a></div></div></nav>
+<!-- static-shell:global-navigation:end -->
+  <script src="../../assets/js/global_nav.js?v=20260903-static-ui-1"></script>
+</body>
+</html>

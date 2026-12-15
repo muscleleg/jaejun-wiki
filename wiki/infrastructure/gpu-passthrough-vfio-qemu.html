@@ -1,0 +1,262 @@
+<!doctype html>
+<!-- Generated from content/wiki/infrastructure/gpu-passthrough-vfio-qemu.md. Do not edit directly. source-sha256:cb24d90a0ac6846374bd89739a2cf362e617e8dc2e11a19efda5b3a802fd7d61 -->
+<html lang="ko">
+<head>
+<!-- static-shell:styles:start -->
+  <link rel="stylesheet" href="../../assets/css/site-theme.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/site-breadcrumb.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/site-title.css?v=20261209-visual-reading-1">
+<!-- static-shell:styles:end -->
+  <!-- search-indexing:start -->
+  <meta name="robots" content="noindex">
+  <!-- search-indexing:end -->
+
+  <!-- google-tag:start -->
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-2ENL37HEDE"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-2ENL37HEDE');
+  </script>
+  <!-- google-tag:end -->
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="호스트의 GPU 드라이버를 VFIO로 바꾸고 QEMU가 VM에 장치 접점을 연결하는 과정과 VM의 NVIDIA 드라이버가 GPU를 사용하는 원리">
+  <meta name="source-sha256" content="cb24d90a0ac6846374bd89739a2cf362e617e8dc2e11a19efda5b3a802fd7d61">
+  <title>GPU 패스스루의 동작 원리 — 호스트의 드라이버를 VFIO로 바꾸고 VM에 GPU 접점 연결하기</title>
+  <link rel="stylesheet" href="../../assets/css/wiki-reference.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/markdown-document.css?v=20261209-visual-reading-1">
+  <link rel="stylesheet" href="../../assets/css/mermaid-diagram.css?v=20261117-mermaid-orthogonal-compact">
+  <script defer src="../../assets/vendor/mermaid/mermaid.tiny.js?v=12.3.0"></script>
+  <script defer src="../../assets/js/mermaid-diagrams.js?v=20261117-mermaid-orthogonal-compact"></script>
+  <!-- machine-readable-metadata:start -->
+  <link rel="canonical" href="https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-passthrough-vfio-qemu.html">
+  <link rel="alternate" type="application/json" href="../../site_manifest.json" title="사이트 문서 색인">
+  <link rel="alternate" type="application/json" href="../../knowledge_manifest.json" title="기술 위키 문서 색인">
+  <link rel="alternate" type="application/json" href="../../concept_graph.json" title="지식 개념 그래프">
+  <link rel="alternate" type="text/plain" href="../../llms.txt" title="LLM용 사이트 안내">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="GPU 패스스루의 동작 원리 — 호스트의 드라이버를 VFIO로 바꾸고 VM에 GPU 접점 연결하기">
+  <meta property="og:description" content="호스트의 GPU 드라이버를 VFIO로 바꾸고 QEMU가 VM에 장치 접점을 연결하는 과정과 VM의 NVIDIA 드라이버가 GPU를 사용하는 원리">
+  <meta property="og:url" content="https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-passthrough-vfio-qemu.html">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-passthrough-vfio-qemu.html#page","url":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-passthrough-vfio-qemu.html","name":"GPU 패스스루의 동작 원리 — 호스트의 드라이버를 VFIO로 바꾸고 VM에 GPU 접점 연결하기","description":"호스트의 GPU 드라이버를 VFIO로 바꾸고 QEMU가 VM에 장치 접점을 연결하는 과정과 VM의 NVIDIA 드라이버가 GPU를 사용하는 원리","inLanguage":"ko","isPartOf":{"@id":"https://muscleleg.github.io/jaejun-wiki/#website"},"mainEntityOfPage":{"@id":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-passthrough-vfio-qemu.html"},"headline":"GPU 패스스루의 동작 원리 — 호스트의 드라이버를 VFIO로 바꾸고 VM에 GPU 접점 연결하기","about":[{"@type":"Thing","@id":"https://muscleleg.github.io/jaejun-wiki/concept_graph.json#topics-systems-notes","name":"컴퓨터·네트워크·데이터베이스 원문","identifier":"topics-systems-notes"}]},{"@type":"WebSite","@id":"https://muscleleg.github.io/jaejun-wiki/#website","url":"https://muscleleg.github.io/jaejun-wiki/","name":"공부의 흐름을 기록하는 기술 위키","inLanguage":"ko"},{"@type":"BreadcrumbList","@id":"https://muscleleg.github.io/jaejun-wiki/wiki/infrastructure/gpu-passthrough-vfio-qemu.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://muscleleg.github.io/jaejun-wiki/"},{"@type":"ListItem","position":2,"name":"기술 위키","item":"https://muscleleg.github.io/jaejun-wiki/wiki.html"},{"@type":"ListItem","position":3,"name":"Cloud·Infrastructure","item":"https://muscleleg.github.io/jaejun-wiki/wiki.html#wiki-category-infrastructure"},{"@type":"ListItem","position":4,"name":"GPU 패스스루의 동작 원리 — 호스트의 드라이버를 VFIO로 바꾸고 VM에 GPU 접점 연결하기"}]}]}
+  </script>
+  <!-- machine-readable-metadata:end -->
+  <link rel="stylesheet" href="../../assets/css/navigation.css?v=20260903-static-shell-1">
+</head>
+<body class="wiki-reference markdown-document site-breadcrumb-shell">
+<!-- static-shell:breadcrumb:start -->
+<nav class="site-breadcrumb" aria-label="문서 경로"><a href="../../index.html">⌂ 홈</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki.html">기술 위키</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><a href="../../wiki.html#wiki-category-infrastructure">Cloud·Infrastructure</a><span class="site-breadcrumb-separator" aria-hidden="true">›</span><span aria-current="page">GPU 패스스루의 동작 원리 — 호스트의 드라이버를 VFIO로 바꾸고 VM에 GPU 접점 연결하기</span></nav>
+<!-- static-shell:breadcrumb:end -->
+
+  <main class="wrap">
+    <header id="overview" class="hero site-page-header">
+      <h1>GPU 패스스루의 동작 원리 — 호스트의 드라이버를 VFIO로 바꾸고 VM에 GPU 접점 연결하기</h1>
+      <p class="lead">호스트의 GPU 드라이버를 VFIO로 바꾸고 QEMU가 VM에 장치 접점을 연결하는 과정과 VM의 NVIDIA 드라이버가 GPU를 사용하는 원리</p>
+    </header>
+    <div class="markdown-document-meta">
+      
+      <div class="markdown-actions"><a href="../../wiki.html">← 기술 위키</a></div>
+    </div>
+    <div class="markdown-layout">
+      <nav class="markdown-toc" aria-label="문서 목차">
+        <p>문서 목차</p>
+        <a href="#section-1-gpu-vfio">1. 호스트의 GPU 드라이버를 VFIO로 바꾼다</a>
+        <a href="#section-2-vfio-gpu-vm">2. VFIO는 GPU를 VM에 넘겨 사용할 수 있도록 지원한다</a>
+        <a href="#section-3-qemu-vm-gpu">3. QEMU가 VM에서 사용할 GPU 접점을 만든다</a>
+        <a href="#section-4-vm-gpu">4. VM의 드라이버가 GPU 명령을 준비하고 접점으로 제출한다</a>
+        <a href="#section-5-qemu-vm-gpu">5. QEMU 프로세스에서 VM이 실행돼도 모든 GPU 명령을 중계하지는 않는다</a>
+      </nav>
+      <article class="markdown-content">
+        <div class="markdown-lead"><p><strong>GPU 패스스루는 호스트의 GPU 드라이버를 <code>vfio-pci</code>로 바꾸고, QEMU가 VFIO를 이용해 VM에서 실제 GPU를 사용할 수 있는 접점을 만드는 방식이다.</strong> VM에서는 자신의 NVIDIA 드라이버로 GPU 명령을 준비하고, 연결된 접점으로 실제 GPU에 명령을 제출한다.</p>
+<p>여기서 <strong>접점</strong>은 VM이 GPU를 제어하고, GPU와 데이터를 주고받고, 작업 완료를 전달받을 수 있도록 연결한 접근 경로를 뜻한다.</p>
+</div>
+        <section id="section-1-gpu-vfio" class="markdown-section">
+<h2>1. 호스트의 GPU 드라이버를 VFIO로 바꾼다</h2>
+<p>리눅스에서 하드웨어를 사용하려면 해당 장치를 다루는 드라이버가 필요하다. 드라이버는 장치를 초기화하고, 프로그램의 요청에 따라 장치를 제어하는 코드다.</p>
+<p>호스트에서 NVIDIA GPU를 직접 사용할 때는 GPU에 NVIDIA 드라이버를 연결한다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    A[&quot;호스트의 프로그램&quot;] --&gt; B[&quot;호스트의 NVIDIA 드라이버&quot;]
+    B --&gt; C[&quot;실제 GPU&quot;]
+</code></pre>
+  </details>
+</figure>
+<p>리눅스에서 <strong>장치에 드라이버를 연결하는 것을 드라이버 바인딩(binding)</strong>이라고 한다. GPU 패스스루를 위해 호스트의 드라이버를 바꾼다는 것은, 해당 GPU에 연결된 드라이버를 <code>vfio-pci</code>로 바인딩한다는 의미다.</p>
+<p>현재 환경의 RTX 2060 SUPER에는 다음과 같이 표시된다.</p>
+<pre><code class="language-text">2b:00.0 NVIDIA GeForce RTX 2060 SUPER
+    Kernel driver in use: vfio-pci
+</code></pre>
+<p><code>Kernel driver in use</code>는 해당 장치에 현재 연결된 드라이버다. 위 GPU는 호스트의 NVIDIA 드라이버 대신 <code>vfio-pci</code>를 사용하고 있다.</p>
+<p>이것은 NVIDIA 드라이버를 시스템에서 반드시 삭제한다는 뜻은 아니다. <strong>해당 GPU에 현재 어떤 드라이버를 연결했는지가 중요하다.</strong></p>
+
+</section>
+<section id="section-2-vfio-gpu-vm" class="markdown-section">
+<h2>2. VFIO는 GPU를 VM에 넘겨 사용할 수 있도록 지원한다</h2>
+<p>NVIDIA 드라이버와 <code>vfio-pci</code>는 맡는 역할이 다르다.</p>
+<div class="markdown-table-scroll" role="region" aria-label="표" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>드라이버</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>nvidia</code></td>
+<td>NVIDIA GPU를 제어하고 연산 기능을 사용</td>
+</tr>
+<tr>
+<td><code>vfio-pci</code></td>
+<td>PCI 장치를 QEMU 같은 프로그램이 할당받아 사용할 수 있도록 접근 제공</td>
+</tr>
+</tbody></table>
+</div>
+<p>VFIO는 GPU 전용 드라이버가 아니다. 장치의 제어 영역, 메모리 접근, 인터럽트 등을 사용자 공간 프로그램에 제공하는 인터페이스다. QEMU는 이를 이용해 물리 PCI 장치를 VM에 연결한다. <a href="https://docs.kernel.org/driver-api/vfio.html" rel="noopener noreferrer">Linux VFIO 문서</a></p>
+<p>따라서 <strong>VFIO가 CUDA 요청을 GPU 명령으로 번역하는 것은 아니다.</strong> GPU를 사용하는 명령은 VM의 NVIDIA 드라이버가 준비하고, VFIO는 VM에서 그 물리 장치에 접근할 수 있도록 지원한다.</p>
+<p>호스트에서는 <code>vfio-pci</code>를 사용하면서 VM 안에서는 NVIDIA 드라이버를 사용할 수 있는 이유다. 호스트와 VM은 각각 별개의 리눅스 커널을 가지고 있다.</p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    subgraph HOST[&quot;호스트 리눅스&quot;]
+        GPU[&quot;실제 GPU&quot;] ---|&quot;현재 연결된 드라이버&quot;| VFIO[&quot;vfio-pci&quot;]
+        QEMU[&quot;QEMU&quot;] --&gt;|&quot;VFIO 인터페이스 사용&quot;| VFIO
+    end
+
+    subgraph VM[&quot;VM 리눅스&quot;]
+        DEV[&quot;VM에 보이는 GPU&quot;]
+        DRIVER[&quot;VM의 NVIDIA 드라이버&quot;]
+        DRIVER ---|&quot;VM 안에서 드라이버 연결&quot;| DEV
+    end
+
+    QEMU --&gt;|&quot;실제 GPU를 VM의 PCI 장치로 연결&quot;| DEV
+</code></pre>
+  </details>
+</figure>
+<p>그림의 ‘실제 GPU’와 ‘VM에 보이는 GPU’는 <strong>같은 물리 장치를 서로 다른 위치에서 표현한 것</strong>이다. GPU를 복제한 것이 아니다.</p>
+
+</section>
+<section id="section-3-qemu-vm-gpu" class="markdown-section">
+<h2>3. QEMU가 VM에서 사용할 GPU 접점을 만든다</h2>
+<p>호스트의 드라이버를 <code>vfio-pci</code>로 바꾸는 것만으로 GPU가 특정 VM에 연결되지는 않는다. <strong>QEMU가 VFIO를 이용해 해당 GPU를 VM에 연결해야 한다.</strong></p>
+<p>이때 QEMU가 만들어 주는 접점은 크게 세 가지다.</p>
+<h3>GPU 제어 영역</h3>
+<p>GPU에는 상태를 읽거나 명령 실행을 알리는 제어 영역이 있다. QEMU와 VFIO는 VM의 드라이버가 이 영역에 접근할 수 있도록 연결한다.</p>
+<p><strong>VM의 특정 주소에 접근하면 실제 GPU의 제어 영역에 닿도록 연결하는 것</strong>이다. 이런 주소의 연결을 <strong>매핑(mapping)</strong>이라고 한다.</p>
+<p>따라서 “접점을 VM에 전달한다”는 것은 어떤 객체를 복사해 준다는 뜻보다, VM에서 장치에 접근할 수 있는 주소와 경로를 마련한다는 의미에 가깝다.</p>
+<h3>GPU가 읽고 쓸 메모리</h3>
+<p>GPU가 연산하려면 명령과 입력 데이터를 읽고 결과를 저장해야 한다. GPU가 CPU 대신 직접 메모리를 읽고 쓰는 동작을 <strong>DMA</strong>라고 한다.</p>
+<p>이 접근에는 <strong>IOMMU</strong>가 관여한다. IOMMU는 GPU가 사용하는 메모리 주소를 실제 메모리에 연결하고, 접근할 수 있는 범위를 제한한다. GPU가 다른 VM이나 호스트의 임의 메모리에 접근하지 못하도록 격리하는 역할도 한다.</p>
+<h3>작업 완료를 알리는 인터럽트</h3>
+<p>GPU는 연산을 마쳤거나 처리가 필요한 사건이 발생했을 때 VM에 알릴 수 있어야 한다.</p>
+<p>이처럼 장치가 CPU에 사건을 알리는 방법을 <strong>인터럽트</strong>라고 한다. QEMU·VFIO·KVM은 GPU의 인터럽트가 VM에 전달되도록 연결한다. <a href="https://docs.kernel.org/driver-api/vfio.html" rel="noopener noreferrer">VFIO의 장치 접근과 인터럽트 인터페이스</a></p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart TD
+    A[&quot;호스트 GPU의 드라이버를&lt;br/&gt;vfio-pci로 변경&quot;] --&gt; B[&quot;QEMU가 VFIO를 통해&lt;br/&gt;GPU 접근 설정&quot;]
+    B --&gt; C[&quot;VM에 GPU 접점 연결&lt;br/&gt;제어 영역 · 메모리 접근 · 인터럽트&quot;]
+    C --&gt; D[&quot;VM에서 GPU를 PCI 장치로 인식&quot;]
+    D --&gt; E[&quot;VM의 NVIDIA 드라이버 연결&quot;]
+</code></pre>
+  </details>
+</figure>
+
+</section>
+<section id="section-4-vm-gpu" class="markdown-section">
+<h2>4. VM의 드라이버가 GPU 명령을 준비하고 접점으로 제출한다</h2>
+<p>접점이 준비되면 VM의 프로그램은 자신의 NVIDIA 드라이버를 통해 GPU를 사용한다.</p>
+<p>예를 들어 모델 프로그램이 CUDA로 행렬 곱셈을 요청하면, CUDA 소프트웨어와 NVIDIA 드라이버가 GPU에서 실행할 작업과 데이터 위치를 준비한다.</p>
+<p>이를 <strong>“드라이버가 GPU 명령으로 번역한다”</strong>고 이해해도 된다. 여기서 번역은 연산 요청을 GPU가 실행할 명령과 작업으로 준비한다는 뜻이다.</p>
+<p>대표적인 제출 흐름은 다음과 같다.</p>
+<ol>
+<li>모델 프로그램이 CUDA 연산을 요청한다.</li>
+<li>CUDA 소프트웨어와 NVIDIA 드라이버가 GPU 명령과 사용할 데이터를 준비한다.</li>
+<li>드라이버가 연결된 GPU 제어 영역에 접근해 명령 실행을 알린다.</li>
+<li>GPU가 준비된 명령과 데이터를 읽어 연산한다.</li>
+<li>GPU가 결과를 기록하고 완료를 알린다.</li>
+</ol>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart TD
+    subgraph VM[&quot;VM 내부&quot;]
+        APP[&quot;모델 프로그램&quot;]
+        DRIVER[&quot;CUDA 소프트웨어 · NVIDIA 드라이버&quot;]
+        MEMORY[&quot;명령 · 입력 데이터 · 결과 저장 공간&quot;]
+        CONTROL[&quot;VM에 매핑된 GPU 제어 영역&quot;]
+        DONE[&quot;작업 완료 처리&quot;]
+
+        APP --&gt;|&quot;CUDA 연산 요청&quot;| DRIVER
+        DRIVER --&gt;|&quot;명령과 데이터 준비&quot;| MEMORY
+        DRIVER --&gt;|&quot;명령 실행을 알림&quot;| CONTROL
+    end
+
+    GPU[&quot;실제 GPU&quot;]
+
+    CONTROL --&gt;|&quot;연결된 접점으로 제출&quot;| GPU
+    GPU --&gt;|&quot;DMA로 읽기·쓰기&lt;br/&gt;IOMMU가 주소 연결과 접근 범위 관리&quot;| MEMORY
+    GPU --&gt;|&quot;연결된 인터럽트로 완료 알림&quot;| DONE
+</code></pre>
+  </details>
+</figure>
+<p>그림의 메모리 화살표는 <strong>GPU가 메모리를 읽고 쓰는 접근 방향</strong>을 나타낸다.</p>
+<p>GPU가 실행하는 것은 VM의 드라이버가 준비한 GPU 명령이다. <strong>QEMU나 VFIO가 그 내용을 다시 GPU 명령으로 번역하지는 않는다.</strong></p>
+
+</section>
+<section id="section-5-qemu-vm-gpu" class="markdown-section">
+<h2>5. QEMU 프로세스에서 VM이 실행돼도 모든 GPU 명령을 중계하지는 않는다</h2>
+<p>일반적인 QEMU·KVM 구성에서는 VM마다 QEMU 프로세스가 하나씩 실행된다. QEMU는 VM의 메모리와 장치를 관리하고, KVM을 통해 가상 CPU를 실행한다.</p>
+<p>이 가상 CPU에서 VM의 프로그램, 운영체제, NVIDIA 드라이버 코드가 실행된다. <a href="https://docs.kernel.org/virt/kvm/api.html#kvm-run" rel="noopener noreferrer">KVM 실행 API</a></p>
+<p>하지만 이것이 GPU 연산마다 다음 과정을 거친다는 뜻은 아니다.</p>
+<pre><code class="language-text">VM 드라이버가 명령 생성
+    → QEMU가 명령을 하나씩 받음
+    → QEMU가 VFIO에 명령 전달
+    → VFIO가 GPU에 전달
+</code></pre>
+<p>패스스루에서는 <strong>QEMU·VFIO가 미리 마련한 접점으로 VM의 드라이버가 실제 GPU에 접근한다.</strong> 직접 접근할 수 있게 매핑된 영역에서는 QEMU가 명령을 하나씩 받아 대신 전달할 필요가 없다.</p>
+<p>PCI 설정이나 직접 매핑할 수 없는 일부 접근은 QEMU·VFIO가 중간에서 처리할 수 있다. QEMU는 VM과 장치 연결을 계속 관리하면서, 직접 접근 가능한 부분에는 그 경로를 제공한다. <a href="https://www.qemu.org/docs/master/system/introduction.html#feature-overview" rel="noopener noreferrer">QEMU의 장치 패스스루 지원</a></p>
+<figure class="markdown-mermaid">
+  <div class="markdown-mermaid-diagram" role="region" aria-label="Mermaid 다이어그램" tabindex="0" hidden></div>
+  <p class="markdown-mermaid-error" role="status" hidden></p>
+  <details class="markdown-mermaid-source" open>
+    <summary>다이어그램 원문</summary>
+    <pre><code class="language-mermaid">flowchart LR
+    A[&quot;VM의 모델 프로그램&quot;] --&gt; B[&quot;VM의 NVIDIA 드라이버&quot;]
+    B --&gt; C[&quot;QEMU·VFIO가 마련한&lt;br/&gt;GPU 접점&quot;]
+    C --&gt; D[&quot;실제 GPU&quot;]
+
+    Q[&quot;QEMU · 호스트 VFIO&quot;] -.-&gt;|&quot;접근 경로 설정·관리&quot;| C
+</code></pre>
+  </details>
+</figure>
+<p><strong>호스트의 GPU 드라이버를 VFIO로 바꾸고, QEMU가 GPU 접점을 VM에 연결한다. VM은 자신의 GPU 드라이버로 명령을 준비해 그 접점으로 제출하고, 실제 GPU가 실행한다.</strong></p>
+
+</section>
+        
+      </article>
+    </div>
+  </main>
+  <a class="home-fab" href="../../index.html" aria-label="학습 홈으로 이동">⌂ 홈</a>
+  <!-- static-shell:global-navigation:start -->
+<nav class="global-learning-nav" data-project-root="../../" aria-label="공통 학습 문서 이동"><a href="../../index.html">홈</a><a href="../../projects.html">프로젝트</a><a href="../../blog.html">블로그</a><a href="../../wiki.html" aria-current="page">위키</a><a href="../../roadmap.html">로드맵</a><div class="global-learning-nav-record"><button type="button" class="global-learning-nav-record-trigger" aria-expanded="false" aria-controls="globalLearningRecordMenu" aria-haspopup="true" aria-label="기록 메뉴 열기">기록</button><div id="globalLearningRecordMenu" class="global-learning-nav-record-menu" hidden aria-label="학습 기록 이동"><a href="../../learning_history.html">학습 기록</a><a href="../../learning_backlog.html">학습 백로그</a></div></div></nav>
+<!-- static-shell:global-navigation:end -->
+  <script src="../../assets/js/global_nav.js?v=20260903-static-ui-1"></script>
+</body>
+</html>
