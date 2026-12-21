@@ -3,9 +3,35 @@
 <html lang="ko">
 <head>
 <!-- static-shell:styles:start -->
-  <link rel="stylesheet" href="../../assets/css/site-theme.css?v=20261209-visual-reading-1">
-  <link rel="stylesheet" href="../../assets/css/site-breadcrumb.css?v=20261209-visual-reading-1">
-  <link rel="stylesheet" href="../../assets/css/site-title.css?v=20261209-visual-reading-1">
+  <script>(function installTheme() {
+  const root = document.documentElement;
+  const key = "jwiki.theme";
+  function apply(theme) {
+    root.dataset.theme = theme === "dark" ? "dark" : "light";
+    const button = document.querySelector("[data-theme-toggle]");
+    if (!button) return;
+    const label = root.dataset.theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.hidden = false;
+  }
+  let preferred;
+  try { preferred = localStorage.getItem(key); } catch { /* Sandboxed files can deny storage. */ }
+  apply(preferred);
+  document.addEventListener("DOMContentLoaded", () => {
+    apply(root.dataset.theme);
+    document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
+      apply(root.dataset.theme === "dark" ? "light" : "dark");
+      try { localStorage.setItem(key, root.dataset.theme); } catch { /* Keep the in-page choice. */ }
+    });
+  });
+  window.addEventListener("storage", event => {
+    if (event.key === key) apply(event.newValue);
+  });
+})();</script>
+  <link rel="stylesheet" href="../../assets/css/site-theme.css?v=20261209-visual-reading-1-themes-1">
+  <link rel="stylesheet" href="../../assets/css/site-breadcrumb.css?v=20261209-visual-reading-1-themes-1">
+  <link rel="stylesheet" href="../../assets/css/site-title.css?v=20261209-visual-reading-1-themes-1">
 <!-- static-shell:styles:end -->
   <!-- search-indexing:start -->
   <meta name="robots" content="noindex">
@@ -27,9 +53,10 @@
   <meta name="description" content="Kafka의 분산 로그, Partition과 복제, 소비 위치와 Transaction, Backpressure·Retry·Replay 및 추론 파이프라인의 용량 산정을 다룬다.">
   <meta name="source-sha256" content="70e7a0f15fb0009846488f87d9aa4f7a41a773172bfa29b7080bf1fd85bceabe">
   <title>Chapter 2. Apache Kafka</title>
-  <link rel="stylesheet" href="../../assets/css/wiki-reference.css?v=20261209-visual-reading-1">
-  <link rel="stylesheet" href="../../assets/css/markdown-document.css?v=20261209-visual-reading-1">
-  <script defer src="../../assets/js/markdown-visualizations.js?v=20261209-auto-height-1"></script>
+  <link rel="stylesheet" href="../../assets/css/wiki-reference.css?v=20261209-visual-reading-1-themes-1">
+  <link rel="stylesheet" href="../../assets/css/markdown-document.css?v=20261209-visual-reading-1-themes-1">
+  <script defer src="../../assets/vendor/visualizations/widget-libraries.js?v=lucide-1.17.0_floating-core-1.7.3_dom-1.7.4"></script>
+  <script defer src="../../assets/js/markdown-visualizations.js?v=20261216-local-vendors-1"></script>
   <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
   <!-- machine-readable-metadata:start -->
   <link rel="canonical" href="https://muscleleg.github.io/jaejun-wiki/wiki/llm-systems/apache-kafka-chapter-2.html">
@@ -122,13 +149,13 @@
 <p>Producer와 Consumer의 실행 시점이 분리되므로 데이터의 유입 속도와 처리 속도가 반드시 일치할 필요도 없다. 일시적으로 처리하지 못한 이벤트는 Broker에 보관하고 나중에 소비할 수 있다.</p>
 <h3>1.3. Kafka와 RabbitMQ의 근본적인 차이</h3>
 <p>일반적인 RabbitMQ Queue와 Kafka는 메시지를 보관하고 전달한다는 공통점이 있지만, 소비가 완료된 메시지를 관리하는 방식이 다르다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-queue-log" title="Queue와 Append-only Log 비교" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-queue-log" title="Queue와 Append-only Log 비교" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Queue와 Append-only Log 비교&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -2229,7 +2256,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -2237,7 +2264,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -2815,7 +2842,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -2959,13 +2986,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>또한 순서 보장이 필요한 이벤트는 동일 Topic의 동일 Partition으로 보내야 한다. 등록 이벤트와 수정 이벤트를 서로 다른 Topic에 발행한다면 동일 Key를 사용하더라도 Topic 간 순서까지 보장되지 않는다.</p>
 <h3>2.5. Hot Partition과 Hot Key</h3>
 <p>Hash Partitioning은 동일 Key의 순서 보장에 유리하지만 부하가 항상 균등하게 분산되는 것은 아니다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-partition-load" title="Partition별 부하 편차" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-partition-load" title="Partition별 부하 편차" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Partition별 부하 편차&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -5066,7 +5093,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -5074,7 +5101,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -5652,7 +5679,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -5674,13 +5701,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>전체 처리 용량은 충분하지만 특정 Partition에만 부하가 집중되어 해당 Partition의 적체가 증가한다.</p>
 <p>이를 Hot Partition이라고 한다.</p>
 <p>Hot Partition이 발생하는 원인은 크게 두 가지로 구분할 수 있다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-hot-key" title="Hot Partition과 Hot Key 비교" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-hot-key" title="Hot Partition과 Hot Key 비교" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Hot Partition과 Hot Key 비교&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -7781,7 +7808,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -7789,7 +7816,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -8367,7 +8394,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -8442,13 +8469,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <h3>2.8. Partition 확장과 기존 데이터의 순서</h3>
 <p>Kafka에서 Partition을 추가할 때는 또 다른 문제가 발생할 수 있다.</p>
 <p>Partition의 개수가 변경되면 동일한 Key도 다른 Partition에 매핑될 수 있기 때문이다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-partition-expansion" title="Partition 확장 시 Key 매핑 변화" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-partition-expansion" title="Partition 확장 시 Key 매핑 변화" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Partition 확장 시 Key 매핑 변화&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -10549,7 +10576,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -10557,7 +10584,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -11135,7 +11162,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -11205,13 +11232,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <li><strong>Leader:</strong> Producer의 쓰기 요청과 일반적인 Consumer의 읽기 요청을 처리한다.</li>
 <li><strong>Follower:</strong> Leader로부터 데이터를 가져와 자신의 로그를 동기화한다.</li>
 </ul>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-leader-failover" title="Replication과 Leader Failover" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-leader-failover" title="Replication과 Leader Failover" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Replication과 Leader Failover&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -13312,7 +13339,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -13320,7 +13347,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -13898,7 +13925,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -14053,13 +14080,13 @@ min.insync.replicas = 2
 </code></pre>
 <p><code>min.insync.replicas=2</code>는 Follower가 2개 필요하다는 의미가 아니다.</p>
 <p>Leader를 포함한 ISR의 구성원이 최소 2개 필요하다는 의미이다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-isr" title="최소 ISR과 쓰기 가용성" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-isr" title="최소 ISR과 쓰기 가용성" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;최소 ISR과 쓰기 가용성&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -16160,7 +16187,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -16168,7 +16195,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -16746,7 +16773,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -16843,13 +16870,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <h3>4.1. Consumer Group이란?</h3>
 <p>Consumer Group은 동일한 목적을 가진 여러 Consumer를 하나의 논리적인 소비 단위로 묶는 개념이다.</p>
 <p>상품 등록 이벤트를 이미지 분류 시스템과 임베딩 생성 시스템에서 각각 소비한다고 가정하자.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-consumer-groups" title="독립적인 Consumer Group의 처리" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-consumer-groups" title="독립적인 Consumer Group의 처리" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;독립적인 Consumer Group의 처리&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -18950,7 +18977,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -18958,7 +18985,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -19536,7 +19563,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -19579,13 +19606,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <h3>4.3. Partition Assignment</h3>
 <p>일반적인 Kafka Consumer Group에서 Partition의 할당은 다음과 같은 규칙을 따른다.</p>
 <p><strong>하나의 Partition은 동일 Consumer Group 내에서 한 Consumer에게 할당되지만, 하나의 Consumer는 여러 Partition을 담당할 수 있다.</strong></p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-assignment" title="Partition Assignment 시뮬레이션" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-assignment" title="Partition Assignment 시뮬레이션" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Partition Assignment 시뮬레이션&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -21686,7 +21713,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -21694,7 +21721,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -22272,7 +22299,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -22297,13 +22324,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <h3>4.4. Rebalancing</h3>
 <p>Consumer Group의 구성이나 구독 대상이 변경되면 Partition을 다시 할당할 필요가 있다.</p>
 <p>이 과정을 Rebalancing이라고 한다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-rebalancing" title="Consumer 추가에 따른 Rebalancing" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-rebalancing" title="Consumer 추가에 따른 Rebalancing" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Consumer 추가에 따른 Rebalancing&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -24404,7 +24431,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -24412,7 +24439,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -24990,7 +25017,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -25069,13 +25096,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>Consumer Lag는 Consumer의 진행 상태가 로그의 끝에서 얼마나 뒤처져 있는지를 나타내는 지표이다.</p>
 <p>일반적인 Consumer Group의 Committed Lag는 다음과 같이 표현한다.</p>
 <div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>L</mi><mi>a</mi><mi>g</mi><mo>=</mo><mi>L</mi><mi>o</mi><mi>g</mi><mtext> </mtext><mi>E</mi><mi>n</mi><mi>d</mi><mtext> </mtext><mi>O</mi><mi>f</mi><mi>f</mi><mi>s</mi><mi>e</mi><mi>t</mi><mo>−</mo><mi>C</mi><mi>o</mi><mi>m</mi><mi>m</mi><mi>i</mi><mi>t</mi><mi>t</mi><mi>e</mi><mi>d</mi><mtext> </mtext><mi>O</mi><mi>f</mi><mi>f</mi><mi>s</mi><mi>e</mi><mi>t</mi></mrow><annotation encoding="application/x-tex">Lag=Log\ End\ Offset-Committed\ Offset</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">L</span><span class="mord mathnormal">a</span><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">L</span><span class="mord mathnormal">o</span><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="mspace"> </span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="mord mathnormal">n</span><span class="mord mathnormal">d</span><span class="mspace"> </span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mord mathnormal">se</span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="mord mathnormal">o</span><span class="mord mathnormal">mmi</span><span class="mord mathnormal">tt</span><span class="mord mathnormal">e</span><span class="mord mathnormal">d</span><span class="mspace"> </span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mord mathnormal">se</span><span class="mord mathnormal">t</span></span></span></span></span></div>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-consumer-lag" title="Consumer Lag 시뮬레이션" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-consumer-lag" title="Consumer Lag 시뮬레이션" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Consumer Lag 시뮬레이션&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -27176,7 +27203,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -27184,7 +27211,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -27762,7 +27789,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -27785,13 +27812,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>하지만 Lag가 항상 실제 미처리 이벤트 개수와 일치하지는 않는다.</p>
 <p>처리가 완료되었지만 아직 Commit하지 않은 레코드가 존재할 수 있으며, Compaction이나 Transaction의 제어 레코드 등으로 Offset과 실제 소비 가능한 레코드의 개수가 달라질 수 있기 때문이다.</p>
 <h3>5.4. Partition별 Lag와 Hot Partition</h3>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-partition-lag" title="Partition별 Lag 분포" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-partition-lag" title="Partition별 Lag 분포" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Partition별 Lag 분포&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -29892,7 +29919,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -29900,7 +29927,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -30478,7 +30505,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -30546,13 +30573,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>그러나 이러한 구조에서는 추론 결과가 Offset 순서대로 완료되지 않을 수 있다.</p>
 <h3>5.6. 병렬 처리와 연속적인 Offset Commit</h3>
 <p>Offset 10, 11, 12를 동시에 처리했는데 11과 12가 먼저 완료된 상황을 가정하자.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-commit-boundary" title="병렬 추론과 Commit 경계" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-commit-boundary" title="병렬 추론과 Commit 경계" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;병렬 추론과 Commit 경계&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -32653,7 +32680,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -32661,7 +32688,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -33239,7 +33266,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -33317,13 +33344,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>DB Commit에 성공하고 Kafka Offset Commit 직전에 Consumer가 종료되면 DB에는 이미 결과가 저장되어 있지만 Kafka에는 소비 위치가 갱신되지 않은 상태가 된다.</p>
 <p>새로운 Consumer는 Offset 10을 다시 처리하므로 중복 실행 및 중복 저장이 발생할 수 있다.</p>
 <p>그렇다면 순서를 바꾸어 Kafka Offset을 먼저 Commit하면 될까?</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-commit-order" title="Commit 순서와 장애 발생" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-commit-order" title="Commit 순서와 장애 발생" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Commit 순서와 장애 발생&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -35424,7 +35451,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -35432,7 +35459,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -36010,7 +36037,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -36171,13 +36198,13 @@ image_hash = hashlib.sha256(image_bytes).hexdigest()
 <p>At-least-once와 Exactly-once 모두 이벤트 보존, 성공적인 복구 및 올바른 재시도와 같은 전제 조건이 필요하다.</p>
 <h3>6.6. Effectively-once Processing</h3>
 <p>At-least-once 방식으로 데이터를 소비하고, DB의 Unique Constraint를 활용해 멱등성을 구현하는 경우를 생각해 보자.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-effectively-once" title="중복 소비와 멱등한 DB 결과" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-effectively-once" title="중복 소비와 멱등한 DB 결과" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;중복 소비와 멱등한 DB 결과&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -38278,7 +38305,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -38286,7 +38313,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -38864,7 +38891,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -38929,13 +38956,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>Kafka Transaction은 이 목적을 위해 사용된다.</p>
 <h3>7.3. Transaction의 원자성</h3>
 <p>Kafka Transaction은 여러 Kafka 메시지 발행과 Consumer의 Offset Commit을 하나의 논리적인 작업 단위로 구성할 수 있도록 한다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-transaction" title="Kafka Transaction 시뮬레이션" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-transaction" title="Kafka Transaction 시뮬레이션" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Kafka Transaction 시뮬레이션&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -41036,7 +41063,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -41044,7 +41071,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -41622,7 +41649,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -41717,13 +41744,13 @@ producer.commitTransaction();
 <p>Kafka는 Transaction의 상태를 내부적으로 영속화하여 애플리케이션이나 Broker에 장애가 발생하더라도 기존 Transaction을 복구할 수 있도록 한다.</p>
 <h3>7.6. 세 종류의 Topic에 저장되는 정보</h3>
 <p>Transaction이 수행되는 과정에서 각 Topic에는 서로 다른 정보가 저장된다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-transaction-topics" title="세 종류의 Topic에 저장되는 정보" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-transaction-topics" title="세 종류의 Topic에 저장되는 정보" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;세 종류의 Topic에 저장되는 정보&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -43842,7 +43869,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -43850,7 +43877,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -44428,7 +44455,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -44460,13 +44487,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>Kafka는 Append-only Log라는 특성을 유지하면서 Transaction을 구현한다.</p>
 <p>따라서 Transaction이 실패했다고 해서 이미 기록된 레코드를 즉시 물리적으로 삭제할 필요는 없다.</p>
 <p>참여 Partition에 Commit 또는 Abort를 나타내는 Transaction Marker를 기록하여 결과의 유효성을 구분한다. (<a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging" rel="noopener noreferrer">KIP-98 Transaction 설계</a>)</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-transaction-visibility" title="Transaction 상태와 메시지 가시성" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-transaction-visibility" title="Transaction 상태와 메시지 가시성" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Transaction 상태와 메시지 가시성&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -46567,7 +46594,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -46575,7 +46602,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -47153,7 +47180,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -47320,13 +47347,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>JPA에서는 관리 상태인 Entity를 변경하면 먼저 Java 객체의 상태가 변경된다.</p>
 <p>영속성 컨텍스트는 변경된 Entity의 상태를 관리하며, Flush 과정에서 필요한 SQL을 실행하여 DB와 동기화한다.</p>
 <p>Commit은 그 DB Transaction의 변경 사항을 최종적으로 확정한다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-jpa-flush-commit" title="JPA Flush / Commit 시뮬레이션" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-jpa-flush-commit" title="JPA Flush / Commit 시뮬레이션" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;JPA Flush / Commit 시뮬레이션&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -49427,7 +49454,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -49435,7 +49462,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -50013,7 +50040,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -50158,13 +50185,13 @@ public void updateUser() {
 <p>이러한 작업이 Consumer의 메모리 또는 Inference Server 내부 요청 큐에 계속 쌓이면 메모리 부족, 타임아웃, OOM 및 장애 전파로 이어질 수 있다.</p>
 <p>이미 Kafka에 데이터를 보관할 수 있는 공간이 존재하므로, 실제 처리할 수 있는 범위 내에서 데이터를 가져오는 것이 합리적이다.</p>
 <p>하위 시스템의 처리 능력에 맞춰 상위 시스템의 데이터 전달 속도를 조절하는 것을 Backpressure(역압)라고 한다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-backpressure" title="Backpressure 적용 전후 비교" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-backpressure" title="Backpressure 적용 전후 비교" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Backpressure 적용 전후 비교&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -52265,7 +52292,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -52273,7 +52300,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -52851,7 +52878,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -52911,13 +52938,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>100개의 추론 요청을 전송한 후 30개의 응답을 받았다면 현재 In-flight Request는 70개이다.</p>
 <h4>In-flight Request 기반 Backpressure</h4>
 <p>최대 동시 요청 수를 100개로 제한하고, 현재 진행 중인 요청의 개수를 기준으로 소비량을 제어할 수 있다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-inflight" title="In-flight Request 기반 소비 제어" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-inflight" title="In-flight Request 기반 소비 제어" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;In-flight Request 기반 소비 제어&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -55018,7 +55045,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -55026,7 +55053,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -55604,7 +55631,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -55695,13 +55722,13 @@ enable.auto.commit=false
 <p><code>pause()</code>는 Broker에 Consumer가 죽지 않았다는 신호를 보내는 API가 아니다.</p>
 <p>Kafka Client가 특정 Partition으로부터 새로운 레코드를 반환하지 않도록 제어하는 기능이다.</p>
 <p><code>resume()</code>은 이러한 소비 차단 상태를 해제한다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-consumer-control" title="Kafka Consumer 제어 시뮬레이션" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-consumer-control" title="Kafka Consumer 제어 시뮬레이션" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Kafka Consumer 제어 시뮬레이션&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -57802,7 +57829,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -57810,7 +57837,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -58388,7 +58415,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -58586,13 +58613,13 @@ consumer.poll(Duration.ofMillis(100));
 </tr>
 </tbody></table>
 </div>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-backoff" title="Exponential Backoff 계산기" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-backoff" title="Exponential Backoff 계산기" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Exponential Backoff 계산기&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -60693,7 +60720,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -60701,7 +60728,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -61279,7 +61306,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -61431,13 +61458,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>재시도 가능한 추론 실패를 가정한다. 실제로는 애플리케이션이 성공과 실패 중 하나의 경로를 선택한다.</p>
 <p>여기서 추론의 성공과 실패, Kafka Transaction의 성공과 실패는 서로 다른 개념이다.</p>
 <p>추론 자체는 실패했더라도 Retry Topic에 재시도 요청을 정상적으로 발행했다면 Kafka Transaction은 성공할 수 있다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-inference-transaction" title="추론 결과와 Transaction 결과의 관계" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-inference-transaction" title="추론 결과와 Transaction 결과의 관계" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;추론 결과와 Transaction 결과의 관계&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -63538,7 +63565,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -63546,7 +63573,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -64124,7 +64151,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -64459,13 +64486,13 @@ producer.commitTransaction();
 <p>따라서 반드시 별도의 GPU를 할당하는 대신 Production이 사용하지 않는 여유 용량을 활용하도록 구성할 수도 있다.</p>
 <p>전체 추론 용량을 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi></mrow><annotation encoding="application/x-tex">C</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">C</span></span></span></span>, Production의 현재 유입량을 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>λ</mi><mi>p</mi></msub></mrow><annotation encoding="application/x-tex">\lambda_p</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9805em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">p</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>, 확보해야 하는 안전 여유를 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi></mrow><annotation encoding="application/x-tex">H</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0813em;">H</span></span></span></span>라고 하면 Replay의 허용량을 다음과 같이 단순화하여 계산할 수 있다.</p>
 <div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>R</mi><mtext>replay</mtext></msub><mo>=</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mi>C</mi><mo>−</mo><msub><mi>λ</mi><mi>p</mi></msub><mo>−</mo><mi>H</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">R_{\text{replay}}=\max(0,C-\lambda_p-H)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">replay</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9805em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">p</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="mclose">)</span></span></span></span></span></div>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-production-replay" title="Production 우선 동적 자원 할당" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-production-replay" title="Production 우선 동적 자원 할당" height="480" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Production 우선 동적 자원 할당&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -66566,7 +66593,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -66574,7 +66601,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -67152,7 +67179,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -67308,13 +67335,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 </tr>
 </tbody></table>
 </div>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-layer-capacity" title="계층별 처리 용량 비교" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-layer-capacity" title="계층별 처리 용량 비교" height="520" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;계층별 처리 용량 비교&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -69415,7 +69442,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -69423,7 +69450,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -70001,7 +70028,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -70090,13 +70117,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>따라서 적체 해소 시간은 다음과 같다.</p>
 <div class="markdown-math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mfrac><mn>60000</mn><mn>300</mn></mfrac><mo>=</mo><mn>200</mn><mi>s</mi></mrow><annotation encoding="application/x-tex">\frac{60000}{300}=200s</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.0074em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">300</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">60000</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">200</span><span class="mord mathnormal">s</span></span></span></span></span></div>
 <p>즉, <strong>3분 20초</strong>가 소요되므로 5분 이내라는 요구사항을 충족할 수 있다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-scale-out" title="Scale-out 전후 Backlog 변화" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-scale-out" title="Scale-out 전후 Backlog 변화" height="560" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;Scale-out 전후 Backlog 변화&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -72197,7 +72224,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -72205,7 +72232,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -72783,7 +72810,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -72806,13 +72833,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 <p>실제 Kafka에서 12개 Partition을 5개 Consumer에 할당하면 일부 Consumer는 3개, 일부는 2개의 Partition을 담당할 수 있다. 이때 특정 Consumer가 담당하는 Partition의 유입량만으로 이미 처리 용량을 모두 사용하고 있다면 다른 Consumer에 여유가 있더라도 해당 적체를 해소하지 못할 수 있다.</p>
 <p>따라서 총합 처리량 산정 이후에는 Partition별 유입량과 Lag, 실제 할당 상태를 검증해야 한다.</p>
 <h3>12.5. Kafka 파이프라인 Capacity Planning 계산기</h3>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-capacity" title="End-to-End Capacity Planning" height="800" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-capacity" title="End-to-End Capacity Planning" height="800" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;End-to-End Capacity Planning&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -74913,7 +74940,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -74921,7 +74948,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -75499,7 +75526,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -75831,13 +75858,13 @@ if(spec.kind===&#39;scale-chart&#39;){
 </div>
 <h3>13.4. 종합 설계 사고 검증</h3>
 <p>Kafka의 개별 용어를 암기하는 것보다 다음 질문에 논리적으로 답할 수 있는 것이 중요하다.</p>
-<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-design-questions" title="설계 판단 질문" height="850" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" srcdoc="&lt;!doctype html&gt;
+<iframe class="markdown-visualization" data-visualization-id="apache-kafka-ch2-design-questions" title="설계 판단 질문" height="850" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" data-visualization-srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
 &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
 &lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
-&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; script-src &#39;unsafe-inline&#39; &#39;unsafe-eval&#39; &#39;wasm-unsafe-eval&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#39;unsafe-inline&#39; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src blob:; connect-src blob: data:; frame-src &#39;none&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;&quot;&gt;
 &lt;title&gt;설계 판단 질문&lt;/title&gt;
 &lt;style&gt;:root {
   color-scheme: light dark;
@@ -77938,7 +77965,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(script);
   });
   const loadPositioning = async () =&gt; {
-    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const domUrl = &quot;jwiki-visualization-vendor:floating-ui-dom&quot;;
     const preload = document.createElement(&quot;link&quot;);
     preload.rel = &quot;preload&quot;;
     preload.as = &quot;script&quot;;
@@ -77946,7 +77973,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     document.head.appendChild(preload);
     try {
       if (window.FloatingUICore == null) {
-        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+        await loadScript(&quot;jwiki-visualization-vendor:floating-ui-core&quot;);
       }
       await loadScript(domUrl);
       return window.FloatingUIDOM;
@@ -78524,7 +78551,7 @@ if(spec.kind===&#39;scale-chart&#39;){
     }
   })();
 &lt;/script&gt;
-&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;jwiki-visualization-vendor:lucide&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 (() =&gt; {
   const initialize = () =&gt; {
@@ -78591,7 +78618,7 @@ if(spec.kind===&#39;scale-chart&#39;){
   </main>
   <a class="home-fab" href="../../index.html" aria-label="학습 홈으로 이동">⌂ 홈</a>
   <!-- static-shell:global-navigation:start -->
-<nav class="global-learning-nav" data-project-root="../../" aria-label="공통 학습 문서 이동"><a href="../../index.html">홈</a><a href="../../projects.html">프로젝트</a><a href="../../blog.html">블로그</a><a href="../../wiki.html" aria-current="page">위키</a><a href="../../roadmap.html">로드맵</a><div class="global-learning-nav-record"><button type="button" class="global-learning-nav-record-trigger" aria-expanded="false" aria-controls="globalLearningRecordMenu" aria-haspopup="true" aria-label="기록 메뉴 열기">기록</button><div id="globalLearningRecordMenu" class="global-learning-nav-record-menu" hidden aria-label="학습 기록 이동"><a href="../../learning_history.html">학습 기록</a><a href="../../learning_backlog.html">학습 백로그</a></div></div></nav>
+<nav class="global-learning-nav" data-project-root="../../" aria-label="공통 학습 문서 이동"><a href="../../index.html">홈</a><a href="../../projects.html">프로젝트</a><a href="../../blog.html">블로그</a><a href="../../wiki.html" aria-current="page">위키</a><a href="../../roadmap.html">로드맵</a><div class="global-learning-nav-record"><button type="button" class="global-learning-nav-record-trigger" aria-expanded="false" aria-controls="globalLearningRecordMenu" aria-haspopup="true" aria-label="기록 메뉴 열기">기록</button><div id="globalLearningRecordMenu" class="global-learning-nav-record-menu" hidden aria-label="학습 기록 이동"><a href="../../learning_history.html">학습 기록</a><a href="../../learning_backlog.html">학습 백로그</a></div></div><button hidden type="button" data-theme-toggle aria-label="다크 모드로 전환"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path class="moon" d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button></nav>
 <!-- static-shell:global-navigation:end -->
   <script src="../../assets/js/global_nav.js?v=20260903-static-ui-1"></script>
 </body>
