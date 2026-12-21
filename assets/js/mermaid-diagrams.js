@@ -64,6 +64,21 @@ function jwikiCompactOrthogonal(points, obstacles = [], label = null) {
   function diagramElement(svg) {
     const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
     if (parsed.querySelector("parsererror")) throw new Error("Invalid Mermaid SVG");
+    // Authored style/classDef colors are inline !important. Keep their hue
+    // in dark mode and use Mermaid's own values as the light-mode fallback.
+    for (const shape of parsed.querySelectorAll(".node .label-container")) {
+      const { fill, stroke } = shape.style;
+      if (!/^rgb\(/.test(fill) || !/^rgb\(/.test(stroke)) continue;
+      const node = shape.closest(".node");
+      node.setAttribute("data-accent", "");
+      node.style.setProperty("--mermaid-accent", `color-mix(in srgb, ${stroke} 80%, ${fill})`);
+      shape.style.setProperty("fill", `var(--mermaid-accent-fill, ${fill})`, "important");
+      shape.style.setProperty("stroke", `var(--mermaid-accent-border, ${stroke})`, "important");
+      for (const label of node.querySelectorAll("text, tspan")) {
+        const original = label.style.fill || "inherit";
+        label.style.setProperty("fill", `var(--mermaid-accent-text, ${original})`, "important");
+      }
+    }
     // Mermaid fits label backgrounds tightly to the text. Give the rounded
     // labels breathing room without changing nodes, edges, or their layout.
     for (const background of parsed.querySelectorAll(".edgeLabel .label rect")) {
